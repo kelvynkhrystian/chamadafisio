@@ -1,0 +1,80 @@
+.card {
+  --service-line: color-mix(in srgb, var(--primary) 32%, transparent);
+  --service-icon-bg: var(--public-accent-tint);
+  --service-icon: var(--primary-text, var(--primary));
+  --service-inset: var(--public-accent-border);
+  --service-free-text: var(--primary-text, var(--primary));
+  --service-check-text: #fff;
+  position: relative;
+  border: 1px solid var(--public-accent-border);
+  border-radius: 1.25rem;
+  background: linear-gradient(145deg, white, var(--public-accent-soft));
+  color: var(--public-accent-ink);
+  box-shadow: 0 3px 0 var(--public-accent-border), 0 11px 24px var(--public-accent-shadow);
+}
+
+.card::after {
+  position: absolute;
+  inset: 5px;
+  border: 1px solid var(--service-inset);
+  border-radius: 1rem;
+  content: "";
+  pointer-events: none;
+}
+
+.card:nth-child(odd) {
+  --service-line: rgb(255 255 255 / 0.45);
+  --service-icon-bg: rgb(255 255 255 / 0.18);
+  --service-icon: white;
+  --service-inset: color-mix(in srgb, var(--primary) 30%, white);
+  --service-free-text: #fff;
+  --service-check-text: var(--primary-text, var(--primary));
+  border-color: var(--public-accent-border);
+  background: linear-gradient(
+    150deg,
+    var(--button-bg, var(--primary)),
+    color-mix(in srgb, var(--button-bg, var(--primary)) 72%, #171717)
+  );
+  color: #fff;
+  box-shadow: 0 3px 0 var(--button-bg, var(--primary)), 0 12px 26px var(--public-accent-shadow);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--primary-text, var(--primary));
+  outline-offset: 5px;
+}
+
+.bookingCard[aria-pressed="true"] {
+  outline: 2px solid var(--primary-text, var(--primary));
+  outline-offset: 3px;
+}
+
+.stepCard {
+  --step-scroll-x: 0px;
+  --step-scroll-y: 0px;
+  transform: translate(var(--step-scroll-x), var(--step-scroll-y));
+}
+
+@media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
+  .card { transition: rotate 180ms ease, box-shadow 180ms ease; }
+  .card:nth-child(odd) { rotate: -1.65deg; }
+  .card:nth-child(even) { rotate: 1.65deg; }
+  .card:is(:hover, :focus-visible) { rotate: 0deg; }
+  .card.stepCard:nth-child(n),
+  .card.bookingCard:nth-child(n) {
+    rotate: none;
+    transition: rotate 200ms ease, translate 200ms ease, box-shadow 200ms ease, filter 200ms ease;
+  }
+}
+
+@media (width >= 64rem) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card.stepCard:nth-child(n):hover,
+  .card.bookingCard:nth-child(n):hover {
+    z-index: 1;
+    rotate: -1.75deg;
+    translate: 0 -4px;
+    box-shadow: 0 4px 0 var(--service-inset), 0 16px 32px var(--public-accent-shadow);
+  }
+
+  .card.bookingCard:nth-child(even):hover { rotate: 1.75deg; }
+}

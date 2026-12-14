@@ -1,0 +1,124 @@
+.rail {
+  --card-width: min(74vw, 19rem);
+  position: relative;
+  display: flex;
+  gap: 0.75rem;
+  margin-inline: -1rem;
+  padding: 1.125rem max(1.25rem, calc((100% + 2rem - var(--card-width)) / 2)) 2rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: inline mandatory;
+  scrollbar-width: none;
+}
+
+.rail:focus-visible {
+  outline: 2px solid var(--primary-text, var(--primary));
+  outline-offset: -2px;
+}
+
+@media (width < 48rem) {
+  .rail {
+    --rail-full-width: calc(100% / var(--minisite-mobile-width, 0.9));
+    margin-inline: calc((100% - var(--rail-full-width)) / 2);
+    padding-inline: max(1.25rem, calc((var(--rail-full-width) - var(--card-width)) / 2));
+  }
+}
+
+.card {
+  --arc-angle: 2deg;
+  --arc-drop: 0.25rem;
+  position: relative;
+  flex: 0 0 var(--card-width);
+  min-block-size: clamp(23rem, calc(var(--card-width) * 1.46), 28rem);
+  scroll-snap-align: center;
+  rotate: var(--arc-angle);
+  translate: 0 var(--arc-drop);
+  box-shadow: 0 7px 16px var(--public-accent-shadow);
+}
+
+.card::after {
+  content: "";
+  position: absolute;
+  z-index: 30;
+  inset: 4px;
+  border: 1px solid var(--card-inner-stroke);
+  border-radius: 11px;
+  pointer-events: none;
+}
+
+.card[data-variant="cream"] {
+  --card-inner-stroke: color-mix(in srgb, var(--primary) 46%, transparent);
+  --card-fade: var(--public-accent-soft);
+  border-color: color-mix(in srgb, var(--primary) 80%, white);
+  background-image: linear-gradient(145deg, white, var(--public-accent-tint));
+  color: var(--public-accent-ink);
+}
+
+.card[data-variant="orange"] {
+  --card-fade: color-mix(in srgb, var(--button-bg, var(--primary)) 56%, #171717);
+  --card-inner-stroke: rgb(255 255 255 / 0.54);
+  border-color: var(--button-bg, var(--primary));
+  background-image: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--button-bg, var(--primary)) 82%, #171717),
+    var(--button-bg, var(--primary)) 42%,
+    var(--card-fade) 100%
+  );
+  color: #fff;
+}
+
+.caption {
+  margin-block-start: -8.5rem;
+  padding-block-start: 1.75rem;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--card-fade) 68%, transparent) 1.625rem,
+    color-mix(in srgb, var(--card-fade) 87%, transparent)
+  );
+}
+
+.card[data-variant="orange"] .caption {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.46);
+}
+
+.card:nth-child(4n + 1),
+.card:nth-child(4n + 2) {
+  --arc-angle: -2deg;
+}
+
+@media (width < 64rem) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view(inline)) {
+    .card {
+      animation: follow-arc linear both;
+      animation-timeline: view(inline);
+    }
+  }
+}
+
+@keyframes follow-arc {
+  0% { rotate: 4deg; translate: 0 0.25rem; }
+  50% { rotate: 0deg; translate: 0 0; }
+  100% { rotate: -4deg; translate: 0 0.25rem; }
+}
+
+@media (width >= 64rem) {
+  .rail {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2rem 1.25rem;
+    margin-inline: 0;
+    padding: 0.375rem 1.125rem 2.25rem;
+    overflow: visible;
+    scroll-snap-type: none;
+  }
+
+  .card { min-block-size: 0; }
+
+  .card[data-rail-copy] { display: none; }
+  .card:nth-child(4n + 1 of :not([data-rail-copy])) { --arc-angle: -7deg; --arc-drop: 1.45rem; }
+  .card:nth-child(4n + 2 of :not([data-rail-copy])) { --arc-angle: -2.5deg; --arc-drop: 0rem; }
+  .card:nth-child(4n + 3 of :not([data-rail-copy])) { --arc-angle: 2.5deg; --arc-drop: 0rem; }
+  .card:nth-child(4n of :not([data-rail-copy])) { --arc-angle: 7deg; --arc-drop: 1.45rem; }
+}

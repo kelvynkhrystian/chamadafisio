@@ -1,0 +1,32 @@
+-- CreateTable: Roteamento de múltiplos provedores de e-mail gratuitos/SMTP com limites e contadores diários
+CREATE TABLE `EmailProviderConfig` (
+    `id` VARCHAR(191) NOT NULL,
+    `slotNumber` INTEGER NOT NULL,
+    `providerKey` VARCHAR(255) NOT NULL,
+    `name` TEXT NOT NULL,
+    `isEnabled` BOOLEAN NOT NULL DEFAULT false,
+    `enforceDailyLimit` BOOLEAN NOT NULL DEFAULT true,
+    `dailyLimit` INTEGER NOT NULL DEFAULT 100,
+    `sentTodayCount` INTEGER NOT NULL DEFAULT 0,
+    `sentTodayDate` VARCHAR(255) NULL,
+    `priority` INTEGER NOT NULL DEFAULT 10,
+    `smtpHost` TEXT NULL,
+    `smtpPort` INTEGER NULL,
+    `smtpEncryption` VARCHAR(255) NOT NULL DEFAULT 'TLS',
+    `smtpUser` TEXT NULL,
+    `smtpPassEncrypted` TEXT NULL,
+    `senderEmail` TEXT NULL,
+    `senderName` TEXT NULL,
+    `replyTo` TEXT NULL,
+    `healthStatus` VARCHAR(255) NOT NULL DEFAULT 'NOT_CONFIGURED',
+    `healthMessage` TEXT NULL,
+    `lastCheckedAt` DATETIME(3) NULL,
+    `lastTestedAt` DATETIME(3) NULL,
+    `lastSentAt` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    UNIQUE INDEX `EmailProviderConfig_slotNumber_key`(`slotNumber`),
+    UNIQUE INDEX `EmailProviderConfig_providerKey_key`(`providerKey`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
