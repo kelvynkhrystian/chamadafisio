@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { normalizeWhatsAppNumber } from "@/lib/phone-utils";
 import { BUILTIN_ICONS } from "@/lib/minisite-icons";
+import { MARIANA_PROFILE_DEFAULTS, MARIANA_SITE_DEFAULTS, MARIANA_TITLE } from "@/lib/mariana-brand";
 import { siteSectionsConfigSchema, parseSiteSectionsConfig, serviceCardMediaSchema, siteServiceOrderSchema } from "@/lib/site-sections";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import {
@@ -133,7 +134,7 @@ export async function PATCH(req: NextRequest) {
       await db.siteSettings.upsert({
         where: { id: "default" },
         update: { sectionsConfigJson },
-        create: { id: "default", aboutText: "", sectionsConfigJson },
+        create: { id: "default", ...MARIANA_SITE_DEFAULTS, sectionsConfigJson },
       });
       await db.auditLog.create({
         data: {
@@ -300,13 +301,14 @@ export async function PUT(req: NextRequest) {
             : {}),
         },
         create: {
+          ...MARIANA_SITE_DEFAULTS,
           id: "default",
-          clinicName: (data.clinicName || "Chamada PSI").trim(),
-          tagline: (data.tagline || "").trim(),
-          heroTitle: data.heroTitle || "Atendimento Psicológico e Psiquiátrico Especializado",
-          heroSubtitle: data.heroSubtitle || "",
-          aboutText: data.aboutText || "",
-          primaryColor: data.primaryColor || "#0d9488",
+          clinicName: data.clinicName || MARIANA_SITE_DEFAULTS.clinicName,
+          tagline: data.tagline ?? MARIANA_SITE_DEFAULTS.tagline,
+          heroTitle: data.heroTitle || MARIANA_SITE_DEFAULTS.heroTitle,
+          heroSubtitle: data.heroSubtitle ?? MARIANA_SITE_DEFAULTS.heroSubtitle,
+          aboutText: data.aboutText ?? MARIANA_SITE_DEFAULTS.aboutText,
+          primaryColor: data.primaryColor || MARIANA_SITE_DEFAULTS.primaryColor,
           address: data.address || "",
           addressNumber: data.addressNumber || "",
           addressComplement: data.addressComplement || "",
@@ -323,7 +325,7 @@ export async function PUT(req: NextRequest) {
           showFloatingWhatsApp: data.showFloatingWhatsApp ?? true,
           email: normalizedEmail || null,
           instagram: formattedInstagram || null,
-          benefitsJson: computedBenefitsJson || null,
+          benefitsJson: computedBenefitsJson ?? MARIANA_SITE_DEFAULTS.benefitsJson,
           sectionsConfigJson: computedSectionsConfigJson || null,
         },
       }),
@@ -338,28 +340,34 @@ export async function PUT(req: NextRequest) {
           ...(data.bio !== undefined ? { bio: data.bio } : {}),
         },
         create: {
+          ...MARIANA_PROFILE_DEFAULTS,
           id: "default",
-          fullName: data.professionalName || "Profissional PSI",
+          fullName: data.professionalName || MARIANA_PROFILE_DEFAULTS.fullName,
           displayName: normalizedDisplayName ?? null,
-          title: (data.professionalTitle || "").trim() || "Psicólogo(a)",
+          title: (data.professionalTitle || "").trim() || MARIANA_TITLE,
           crpCrm: (data.crpCrm || "").trim(),
-          bio: data.bio || "",
+          bio: data.bio ?? MARIANA_PROFILE_DEFAULTS.bio,
+        },
+      }),
+      ...(data.professionalName !== undefined || data.crpCrm !== undefined
+        ? [prisma.adminAccount.update({
+            where: { id: adminSession.userId },
+            data: {
+              ...(data.professionalName !== undefined ? { name: data.professionalName } : {}),
+              ...(data.crpCrm !== undefined ? { crpCrm: data.crpCrm.trim() } : {}),
+            },
+          })]
+        : []),
+      prisma.auditLog.create({
+        data: {
+          userId: adminSession.userId,
+          userRole: adminSession.role,
+          action: "UPDATE_PUBLIC_SITE_SETTINGS",
+          resource: "SiteSettings",
+          resourceId: "default",
         },
       }),
     ]);
-
-    if (data.crpCrm !== undefined) {
-      const firstAdmin = await prisma.adminAccount.findFirst({
-        orderBy: { createdAt: "asc" },
-        select: { id: true },
-      });
-      if (firstAdmin) {
-        await prisma.adminAccount.update({
-          where: { id: firstAdmin.id },
-          data: { crpCrm: data.crpCrm.trim() },
-        });
-      }
-    }
 
     const cleanup = await cleanupReplacedSiteMediaAfterSave({
       db: prisma,

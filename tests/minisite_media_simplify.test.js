@@ -255,5 +255,5 @@ test("A cor compartilhada respeita a configuração manual e registros anteriore
   assert.equal(resolveHeroBackgroundColor({ ...colors, heroBgMode: "MANUAL" }), "#FBF2EA");
   assert.equal(resolveHeroBackgroundColor({ ...colors, heroBgMode: "AUTO" }), "#E6E4DA");
   assert.equal(resolveHeroBackgroundColor({ ...colors, heroBgDetectedColor: null }), "#FFFFFF");
-  assert.equal(resolveHeroBackgroundColor({ heroBgDetectedColor: "invalid" }), "#F6F5EE");
+  assert.equal(resolveHeroBackgroundColor({ heroBgDetectedColor: "invalid" }), "#F8FAF5");
 });

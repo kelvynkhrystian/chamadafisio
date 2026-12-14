@@ -91,7 +91,7 @@ test("4. Site Admin: Isolamento completo de identidade pública, contatos públi
   assert.ok(content.includes('label="Nome do Consultório / Site *"'), "Deve permitir editar Nome do Consultório / Site");
   assert.ok(content.includes('label="Nome Público de Exibição no Site"'), "Deve permitir editar Nome Público de Exibição no Site");
   assert.ok(content.includes('label="Especialidade / Título Profissional *"'), "Deve permitir editar Especialidade / Título Profissional no Site");
-  assert.ok(content.includes('label="Registro Profissional (CRP / CRM) *"'), "Deve permitir editar Registro Profissional (CRP / CRM) no Site");
+  assert.ok(content.includes('label="Registro Profissional (CREFITO)"'), "Deve permitir editar o registro profissional no Site");
   assert.ok(content.includes('label="WhatsApp Público do Site (com DDD)"'), "Deve permitir editar WhatsApp público do Site");
   assert.ok(content.includes('label="Telefone Comercial"'), "Deve permitir editar Telefone Comercial do Site");
   assert.ok(content.includes('label="E-mail Público do Site"'), "Deve permitir editar E-mail público do Site separado do login");

@@ -4,7 +4,8 @@ import { Plus_Jakarta_Sans, Inter, Playfair_Display, Manrope } from "next/font/g
 import { ThemeProvider } from "@/components/theme-provider";
 import { FeedbackProvider } from "@/components/ui/feedback-provider";
 import { prisma } from "@/lib/prisma";
-import { CHAMADA_FISIO, MARIANA_LOGO, MARIANA_PALETTE, publicBrandName } from "@/lib/mariana-brand";
+import { CHAMADA_FISIO, MARIANA_LOGO, MARIANA_PALETTE, publicBrandName, usesInheritedPalette } from "@/lib/mariana-brand";
+import { resolveHeroBackgroundColor } from "@/lib/hero-background";
 import { calculateContrastRatio, resolveAccessibleButtonBg } from "@/lib/theme-presets";
 import "./globals.css";
 
@@ -74,14 +75,7 @@ export default async function RootLayout({
   }
 
   // Reconhece a paleta integral gravada pelo setup herdado sem descartar uma paleta personalizada.
-  const inheritedPalette =
-    site?.primaryColor?.toLowerCase() === "#0d9488" &&
-    site.buttonColor?.toLowerCase() === "#0d9488" &&
-    site.secondaryColor?.toLowerCase() === "#0f766e" &&
-    site.accentColor?.toLowerCase() === "#f59e0b" &&
-    site.backgroundColor?.toLowerCase() === "#f8fafc" &&
-    site.textColor?.toLowerCase() === "#0f172a";
-  const palette = inheritedPalette ? MARIANA_PALETTE : site;
+  const palette = usesInheritedPalette(site) ? MARIANA_PALETTE : site;
   const primary = palette?.primaryColor || palette?.buttonColor || MARIANA_PALETTE.primaryColor;
   const buttonBg = palette?.buttonColor || primary;
   const accessibleButtonBg = resolveAccessibleButtonBg(buttonBg, 4.6);
@@ -114,6 +108,7 @@ export default async function RootLayout({
       --button-ghost-fg: ${accessibleButtonBg};
       --ring: ${primary};
       --theme-bg: ${bgColor};
+      --public-page-bg: ${resolveHeroBackgroundColor({ ...site, backgroundColor: bgColor })};
       --theme-text: ${textColor};
       --color-primary: ${primary};
       --color-primary-hover: ${accessibleButtonBg};

@@ -738,7 +738,7 @@ html[data-home-preload] .minisite-root:has(.psi-preloader:is([data-preloader-sta
 
 @media (prefers-reduced-motion: no-preference) {
   .minisite-root[data-mariana-hero] > header > :is(#hero-header-mobile, #hero-header-desktop) {
-    animation: marianaHeaderEntrance 650ms ease-out backwards;
+    animation: marianaHeaderEntrance 1625ms ease-out backwards;
     animation-play-state: var(--minisite-intro-state, running);
   }
 
@@ -749,7 +749,7 @@ html[data-home-preload] .minisite-root:has(.psi-preloader:is([data-preloader-sta
   }
 
   .hero-written-text {
-    animation: heroWritingReveal 980ms step-end both;
+    animation: heroWritingReveal 2450ms step-end both;
     animation-play-state: var(--minisite-intro-state, running);
   }
 
@@ -763,7 +763,7 @@ html[data-home-preload] .minisite-root:has(.psi-preloader:is([data-preloader-sta
     fill: currentColor;
     pointer-events: none;
     user-select: none;
-    animation: heroWritingHide 980ms step-end both;
+    animation: heroWritingHide 2450ms step-end both;
     animation-play-state: var(--minisite-intro-state, running);
   }
 
@@ -771,7 +771,7 @@ html[data-home-preload] .minisite-root:has(.psi-preloader:is([data-preloader-sta
     stroke: currentColor;
     stroke-width: .009em;
     stroke-dasharray: 5em;
-    animation: psiPreloaderWriteLetter 420ms ease-out both;
+    animation: psiPreloaderWriteLetter 1050ms ease-out both;
     animation-play-state: var(--minisite-intro-state, running);
   }
 }

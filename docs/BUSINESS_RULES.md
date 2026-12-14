@@ -66,7 +66,9 @@ Este documento detalha as políticas de funcionamento, transições de estado e 
 
 ## 4. Cadastro de Pacientes e Proteção a Menores
 
-A instalação nova começa com a marca Chamada Fisio, o perfil público de Mariana de Oliveira e a paleta verde-oliva. Os dados de apresentação personalizados pelo titular prevalecem sobre o modelo padrão. O site trata o nome, os textos e a paleta genéricos do setup anterior ao exibi-los em instalações existentes.
+A instalação nova começa com a marca Chamada Fisio, o perfil público de Mariana de Oliveira e a paleta verde-oliva. O site lê o nome público, a especialidade, os textos, os indicadores, as imagens e as cores gravados pelo painel. Na atualização de uma instalação existente, o build sincroniza os campos ausentes e os padrões conhecidos do setup anterior uma única vez. Os dados personalizados pelo titular prevalecem.
+
+Ao alterar o nome completo nas configurações, a conta titular e o perfil profissional são atualizados na mesma transação. O nome público acompanha a mudança quando estava igual ao nome completo. Um nome público escolhido separadamente permanece como foi configurado.
 
 O cadastro público, inclusive na etapa de identificação do agendamento, envia um código de seis dígitos para confirmar o endereço de e-mail. O código vale 10 minutos. A conta e a aceitação dos termos são criadas na mesma transação que consome o código. O paciente segue para o fluxo que iniciou o cadastro.
 

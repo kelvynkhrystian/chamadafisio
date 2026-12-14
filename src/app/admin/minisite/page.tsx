@@ -15,7 +15,8 @@ import { IconPickerModal } from "@/components/minisite/icon-picker-modal";
 import { MiniSiteMediaSlotCard } from "@/components/admin/minisite-media-slot-card";
 import { HeroBackgroundColorPanel } from "@/components/admin/hero-background-color-panel";
 import { useSiteMedia } from "@/components/admin/use-site-media";
-import { DEFAULT_HERO_BENEFITS, HeroBenefitItem } from "@/lib/minisite-icons";
+import { HeroBenefitItem } from "@/lib/minisite-icons";
+import { CHAMADA_FISIO, MARIANA_BENEFITS, MARIANA_NAME } from "@/lib/mariana-brand";
 import {
   SiteSectionsConfig,
   type DiferencialItemConfig,
@@ -123,7 +124,7 @@ export default function AdminMiniSitePage() {
   const siteMedia = useSiteMedia();
 
   // Benefícios / Indicadores do Hero
-  const [benefits, setBenefits] = useState<HeroBenefitItem[]>(DEFAULT_HERO_BENEFITS);
+  const [benefits, setBenefits] = useState<HeroBenefitItem[]>(MARIANA_BENEFITS);
 
   // Biblioteca de Ícones Compartilhada (Hero Benefícios, Diferenciais, Como Funciona)
   const [iconPickerTarget, setIconPickerTarget] = useState<IconTarget>(null);
@@ -210,11 +211,11 @@ export default function AdminMiniSitePage() {
         const nextShowFloatingWhatsApp =
           data?.site?.showFloatingWhatsApp !== undefined ? data.site.showFloatingWhatsApp : true;
 
-        let nextBenefits = DEFAULT_HERO_BENEFITS;
+        let nextBenefits = MARIANA_BENEFITS;
         if (data?.site?.benefitsJson) {
           try {
             const parsed = JSON.parse(data.site.benefitsJson);
-            if (Array.isArray(parsed) && parsed.length > 0) {
+            if (Array.isArray(parsed)) {
               nextBenefits = parsed;
             }
           } catch {}
@@ -455,7 +456,7 @@ export default function AdminMiniSitePage() {
   };
 
   const handleRestoreDefaultBenefits = () => {
-    setBenefits(DEFAULT_HERO_BENEFITS);
+    setBenefits(MARIANA_BENEFITS);
   };
 
   const handleSelectIconFromModal = (iconKey: string) => {
@@ -1116,7 +1117,7 @@ export default function AdminMiniSitePage() {
   ];
 
   const defaultCopyrightPreview = `© ${new Date().getFullYear()} ${
-    clinicName || "Chamada PSI"
+    clinicName || CHAMADA_FISIO
   }. Todos os direitos reservados.`;
 
   if (isLoading) {
@@ -1245,7 +1246,7 @@ export default function AdminMiniSitePage() {
                   label="Nome Público de Exibição no Site"
                   value={professionalDisplayName}
                   onChange={(e) => setProfessionalDisplayName(e.target.value)}
-                  placeholder="Ex: Dra. Helena Martins"
+                  placeholder={MARIANA_NAME}
                 />
                 <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
                   Nome exibido no topo, crachá e rodapé do Site. Se vazio, usa o nome completo do Perfil ({professionalName || "Profissional"}).
@@ -1259,7 +1260,7 @@ export default function AdminMiniSitePage() {
                   label="Especialidade / Título Profissional *"
                   value={professionalTitle}
                   onChange={(e) => setProfessionalTitle(e.target.value)}
-                  placeholder="Ex: Psicólogo Clínico e Escolar"
+                  placeholder="Ex: Fisioterapeuta"
                   required
                 />
                 <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
@@ -1268,11 +1269,10 @@ export default function AdminMiniSitePage() {
               </div>
               <div>
                 <Input
-                  label="Registro Profissional (CRP / CRM) *"
+                  label="Registro Profissional (CREFITO)"
                   value={crpCrm}
                   onChange={(e) => setCrpCrm(e.target.value)}
-                  placeholder="Ex: CRP 06/184920"
-                  required
+                  placeholder="Ex: CREFITO 000000-F"
                 />
                 <p className="text-[11px] text-[#737373] dark:text-[#A6A6A6] mt-1">
                   Exibido no selo do topo, cabeçalho de agendamento, rodapé e relatórios.
@@ -3015,7 +3015,7 @@ export default function AdminMiniSitePage() {
                   Identificação exibida no Rodapé
                 </span>
                 <p>
-                  <strong>{clinicName || "Chamada PSI"}</strong> — {resolvedProfessionalDisplay || "Profissional"}{" "}
+                  <strong>{clinicName || CHAMADA_FISIO}</strong> — {resolvedProfessionalDisplay || "Profissional"}{" "}
                   {crpCrm ? `• ${crpCrm}` : ""}
                   {email ? ` • ${email}` : ""}
                   {instagram ? ` • ${instagram}` : ""}

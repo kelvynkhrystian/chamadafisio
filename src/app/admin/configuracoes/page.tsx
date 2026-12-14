@@ -1,5 +1,7 @@
 "use client";
 
+import { MARIANA_PALETTE, MARIANA_THEME } from "@/lib/mariana-brand";
+
 import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -129,23 +131,23 @@ export default function AdminSettingsPage() {
   } | null>(null);
 
   // Appearance Theme State (Rascunho isolado do salvo)
-  const [themeName, setThemeName] = useState<string>("VERDE");
-  const [primaryColor, setPrimaryColor] = useState("#16A34A");
-  const [secondaryColor, setSecondaryColor] = useState("#DCFCE7");
-  const [accentColor, setAccentColor] = useState("#86EFAC");
-  const [buttonColor, setButtonColor] = useState("#16A34A");
-  const [backgroundColor, setBackgroundColor] = useState("#F0FDF4");
-  const [textColor, setTextColor] = useState("#14532D");
+  const [themeName, setThemeName] = useState<string>(MARIANA_THEME);
+  const [primaryColor, setPrimaryColor] = useState(MARIANA_PALETTE.primaryColor);
+  const [secondaryColor, setSecondaryColor] = useState(MARIANA_PALETTE.secondaryColor);
+  const [accentColor, setAccentColor] = useState(MARIANA_PALETTE.accentColor);
+  const [buttonColor, setButtonColor] = useState(MARIANA_PALETTE.primaryColor);
+  const [backgroundColor, setBackgroundColor] = useState(MARIANA_PALETTE.backgroundColor);
+  const [textColor, setTextColor] = useState(MARIANA_PALETTE.textColor);
   const [savedTheme, setSavedTheme] = useState<ThemeSnapshot>({
-    themeName: "VERDE",
-    primaryColor: "#16A34A",
-    secondaryColor: "#DCFCE7",
-    accentColor: "#86EFAC",
-    buttonColor: "#16A34A",
-    backgroundColor: "#F0FDF4",
-    textColor: "#14532D",
+    themeName: MARIANA_THEME,
+    primaryColor: MARIANA_PALETTE.primaryColor,
+    secondaryColor: MARIANA_PALETTE.secondaryColor,
+    accentColor: MARIANA_PALETTE.accentColor,
+    buttonColor: MARIANA_PALETTE.primaryColor,
+    backgroundColor: MARIANA_PALETTE.backgroundColor,
+    textColor: MARIANA_PALETTE.textColor,
   });
-  const [lastBasePreset, setLastBasePreset] = useState<string>("VERDE");
+  const [lastBasePreset, setLastBasePreset] = useState<string>(MARIANA_THEME);
   const [customDraftState, setCustomDraftState] = useState<{
     baseKey: string;
     colors: ThemeDraftColors;
@@ -290,14 +292,14 @@ export default function AdminSettingsPage() {
 
   const syncLiveLightThemeCss = (snapshot: ThemeSnapshot) => {
     if (typeof document === "undefined") return;
-    const primary = normalizeHexColor(snapshot.primaryColor, "#16A34A");
-    const secondary = normalizeHexColor(snapshot.secondaryColor, "#DCFCE7");
-    const accent = normalizeHexColor(snapshot.accentColor, "#86EFAC");
+    const primary = normalizeHexColor(snapshot.primaryColor, MARIANA_PALETTE.primaryColor);
+    const secondary = normalizeHexColor(snapshot.secondaryColor, MARIANA_PALETTE.secondaryColor);
+    const accent = normalizeHexColor(snapshot.accentColor, MARIANA_PALETTE.accentColor);
     const rawButton = normalizeHexColor(snapshot.buttonColor || primary, primary);
     const accessibleBtn = resolveAccessibleButtonBg(rawButton, 4.6);
     const primaryText = resolveAccessibleButtonBg(primary, 5.2);
-    const bg = normalizeHexColor(snapshot.backgroundColor, "#F0FDF4");
-    const txt = normalizeHexColor(snapshot.textColor, "#14532D");
+    const bg = normalizeHexColor(snapshot.backgroundColor, MARIANA_PALETTE.backgroundColor);
+    const txt = normalizeHexColor(snapshot.textColor, MARIANA_PALETTE.textColor);
     const primaryFg = calculateContrastRatio("#ffffff", primary) >= 4.5 ? "#ffffff" : "#111111";
 
     let styleEl = document.getElementById("psi-live-theme-vars") as HTMLStyleElement | null;
@@ -389,13 +391,13 @@ export default function AdminSettingsPage() {
 
       if (appRes.ok) {
         const appData = await appRes.json();
-        const loadedThemeName = appData.themeName || "VERDE";
-        const loadedPrimary = appData.primaryColor || "#16A34A";
-        const loadedSecondary = appData.secondaryColor || "#DCFCE7";
-        const loadedAccent = appData.accentColor || "#86EFAC";
+        const loadedThemeName = appData.themeName || MARIANA_THEME;
+        const loadedPrimary = appData.primaryColor || MARIANA_PALETTE.primaryColor;
+        const loadedSecondary = appData.secondaryColor || MARIANA_PALETTE.secondaryColor;
+        const loadedAccent = appData.accentColor || MARIANA_PALETTE.accentColor;
         const loadedButton = appData.buttonColor || loadedPrimary;
-        const loadedBg = appData.backgroundColor || "#F0FDF4";
-        const loadedText = appData.textColor || "#14532D";
+        const loadedBg = appData.backgroundColor || MARIANA_PALETTE.backgroundColor;
+        const loadedText = appData.textColor || MARIANA_PALETTE.textColor;
 
         const loadedTheme: ThemeSnapshot = {
           themeName: loadedThemeName,
@@ -420,7 +422,7 @@ export default function AdminSettingsPage() {
           setLastBasePreset(loadedThemeName);
           setCustomDraftState(null);
         } else {
-          setLastBasePreset("VERDE");
+          setLastBasePreset(MARIANA_THEME);
           setCustomDraftState({
             baseKey: "__SAVED_CUSTOM__",
             colors: {
@@ -673,7 +675,7 @@ export default function AdminSettingsPage() {
       return;
     }
 
-    const basePalette = THEME_PRESETS[lastBasePreset] || THEME_PRESETS.VERDE;
+    const basePalette = THEME_PRESETS[lastBasePreset] || THEME_PRESETS[MARIANA_THEME];
     const initialized: ThemeDraftColors = {
       primaryColor: basePalette.primaryColor,
       secondaryColor: basePalette.secondaryColor,
@@ -1031,10 +1033,10 @@ export default function AdminSettingsPage() {
 
   // Restaura Aparência Padrão no rascunho (Verde Institucional PSI)
   const handleRestoreAppearanceDefaults = () => {
-    const p = THEME_PRESETS.VERDE;
-    setLastBasePreset("VERDE");
+    const p = THEME_PRESETS[MARIANA_THEME];
+    setLastBasePreset(MARIANA_THEME);
     setCustomDraftState(null);
-    setThemeName("VERDE");
+    setThemeName(MARIANA_THEME);
     setPrimaryColor(p.primaryColor);
     setSecondaryColor(p.secondaryColor);
     setAccentColor(p.accentColor);
@@ -1382,11 +1384,11 @@ export default function AdminSettingsPage() {
     }
   };
 
-  const normalizedPreviewBg = normalizeHexColor(backgroundColor, "#F0FDF4");
-  const normalizedPreviewText = normalizeHexColor(textColor, "#14532D");
-  const normalizedPreviewPrimary = normalizeHexColor(primaryColor, "#16A34A");
-  const normalizedPreviewSecondary = normalizeHexColor(secondaryColor, "#DCFCE7");
-  const normalizedPreviewAccent = normalizeHexColor(accentColor, "#86EFAC");
+  const normalizedPreviewBg = normalizeHexColor(backgroundColor, MARIANA_PALETTE.backgroundColor);
+  const normalizedPreviewText = normalizeHexColor(textColor, MARIANA_PALETTE.textColor);
+  const normalizedPreviewPrimary = normalizeHexColor(primaryColor, MARIANA_PALETTE.primaryColor);
+  const normalizedPreviewSecondary = normalizeHexColor(secondaryColor, MARIANA_PALETTE.secondaryColor);
+  const normalizedPreviewAccent = normalizeHexColor(accentColor, MARIANA_PALETTE.accentColor);
   const normalizedPreviewButton = normalizeHexColor(buttonColor || primaryColor, normalizedPreviewPrimary);
   const accessiblePreviewButtonBg = resolveAccessibleButtonBg(normalizedPreviewButton, 4.6);
 
@@ -2805,7 +2807,7 @@ export default function AdminSettingsPage() {
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <h2 className="text-xl sm:text-2xl font-heading font-bold text-[#171717] dark:text-[#F5F5F5] tracking-tight">
-                      Chamada PSI
+                      Chamada Fisio
                     </h2>
                     <Badge variant="success" className="font-semibold text-xs">
                       Versão 1.0
@@ -2835,7 +2837,7 @@ export default function AdminSettingsPage() {
                 <div className="p-3 rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[#737373] dark:text-[#8C8C8C]">Nome do Aplicativo:</span>
-                    <span className="font-bold text-[#171717] dark:text-[#F5F5F5]">Chamada PSI</span>
+                    <span className="font-bold text-[#171717] dark:text-[#F5F5F5]">Chamada Fisio</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[#737373] dark:text-[#8C8C8C]">Edição / Versão:</span>
@@ -2874,7 +2876,7 @@ export default function AdminSettingsPage() {
                 </CardHeader>
                 <CardContent className="space-y-3 text-xs">
                   <p className="text-[#525252] dark:text-[#C0C0C0] leading-relaxed">
-                    Para tirar dúvidas, solicitar suporte na operação do Chamada PSI, requisitar novas funcionalidades ou reportar eventuais instabilidades, utilize nosso canal direto via WhatsApp:
+                    Para tirar dúvidas, solicitar suporte na operação do Chamada Fisio, requisitar novas funcionalidades ou reportar eventuais instabilidades, utilize nosso canal direto via WhatsApp:
                   </p>
 
                   <div className="p-3 rounded-xl bg-white dark:bg-[#1E1E1E] border border-emerald-500/20 space-y-1.5">
@@ -2883,7 +2885,7 @@ export default function AdminSettingsPage() {
                       <span className="font-mono font-bold text-[#171717] dark:text-[#F5F5F5]">+55 (98) 99105-4292</span>
                     </div>
                     <div className="text-[11px] text-[#737373] dark:text-[#8C8C8C] italic">
-                      Mensagem padrão: &quot;Olá, vim do Chamada PSI, preciso de suporte&quot;
+                      Mensagem padrão: &quot;Olá, vim do Chamada Fisio, preciso de suporte&quot;
                     </div>
                   </div>
                 </CardContent>
@@ -2891,7 +2893,7 @@ export default function AdminSettingsPage() {
 
               <div className="p-6 pt-0">
                 <a
-                  href="https://wa.me/5598991054292?text=Ol%C3%A1%2C%20vim%20do%20Chamada%20PSI%2C%20preciso%20de%20suporte"
+                  href="https://wa.me/5598991054292?text=Ol%C3%A1%2C%20vim%20do%20Chamada%20Fisio%2C%20preciso%20de%20suporte"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white font-heading font-bold text-xs sm:text-sm shadow-md transition-all hover:scale-[1.01] active:scale-[0.99]"

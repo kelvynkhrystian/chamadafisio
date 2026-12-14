@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { buildHomeSeo, getPublishedHomeSeo } from "@/lib/home-seo";
 import { getSession } from "@/lib/auth";
 import { formatBRL } from "@/lib/utils";
-import { MARIANA_ABOUT, MARIANA_LOGO, MARIANA_NAME, MARIANA_SUBTITLE, MARIANA_TITLE, publicBrandName } from "@/lib/mariana-brand";
+import { MARIANA_ABOUT, MARIANA_BENEFITS, MARIANA_LOGO, MARIANA_NAME, MARIANA_PORTRAIT, MARIANA_SUBTITLE, MARIANA_TITLE, publicBrandName } from "@/lib/mariana-brand";
 import { resolveHeroBackgroundColor } from "@/lib/hero-background";
 import { Card, CardContent } from "@/components/ui/card";
 import { MiniSiteMediaPlayer } from "@/components/minisite/media-player";
@@ -182,10 +182,11 @@ export default async function HomePage() {
   const professionalTitle = usesInheritedSetup ? MARIANA_TITLE : profile?.title || MARIANA_TITLE;
   const crpCrm = profile?.crpCrm?.trim();
   const isMarianaSite = professionalName.toLocaleLowerCase("pt-BR") === MARIANA_NAME.toLocaleLowerCase("pt-BR");
+  const clinicLogo = site?.logoUrl || MARIANA_LOGO;
   const useMarianaHero =
-    isMarianaSite &&
-    !site?.heroMediaUrl && !site?.heroFramesJson &&
-    !site?.heroMobileMediaUrl && !site?.heroMobileFramesJson;
+    (!site?.heroMediaUrl || site.heroMediaUrl === MARIANA_PORTRAIT) &&
+    (!site?.heroMobileMediaUrl || site.heroMobileMediaUrl === MARIANA_PORTRAIT) &&
+    !site?.heroFramesJson && !site?.heroMobileFramesJson;
   const savedHeroSubtitle = site?.heroSubtitle?.trim();
   const inheritedHeroSubtitle = usesInheritedSetup &&
     savedHeroSubtitle === "Agende sua sessão presencial ou online com praticidade, comodidade e sigilo profissional.";
@@ -254,7 +255,8 @@ export default async function HomePage() {
     aboutMediaType === "FRAME_ANIMATION"
       ? aboutFrames.length > 0
       : Boolean(aboutMediaUrl);
-  const hasAboutPhoto = hasAboutMedia && aboutMediaType === "IMAGE";
+  const showAboutLogo = !hasAboutMedia || (aboutMediaType === "IMAGE" && aboutMediaUrl === MARIANA_LOGO);
+  const hasAboutPhoto = hasAboutMedia && aboutMediaType === "IMAGE" && !showAboutLogo;
   const aboutDimensionsSource = hasAboutMedia
     ? aboutMediaType === "FRAME_ANIMATION" && aboutFrames.length > 0
       ? aboutPosterUrl && !/\.(mp4|webm|mov|avi)(\?|#|$)/i.test(aboutPosterUrl)
@@ -293,11 +295,11 @@ export default async function HomePage() {
     : null;
 
   // Indicadores de Benefício do Hero (Fase 4/5)
-  let benefits: HeroBenefitItem[] = DEFAULT_HERO_BENEFITS;
+  let benefits: HeroBenefitItem[] = useMarianaHero ? MARIANA_BENEFITS : DEFAULT_HERO_BENEFITS;
   if (site?.benefitsJson) {
     try {
       const parsed = JSON.parse(site.benefitsJson);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         benefits = parsed;
       }
     } catch {}
@@ -383,7 +385,7 @@ export default async function HomePage() {
       {/* ================= TELA DE CARREGAMENTO DO SITE ================= */}
       <MiniSitePreloader
         brandLabel={professionalName}
-        brandLogoUrl={useMarianaHero ? MARIANA_LOGO : undefined}
+        brandLogoUrl={useMarianaHero ? clinicLogo : undefined}
         durationMs={2000}
       />
 
@@ -406,7 +408,16 @@ export default async function HomePage() {
 
       <main id="main-content" className="flex-1">
       {useMarianaHero ? (
-        <MarianaHero subtitle={heroSubtitle} registration={crpCrm} whatsappUrl={whatsappUrl} />
+        <MarianaHero
+          name={professionalName}
+          title={professionalTitle}
+          subtitle={heroSubtitle}
+          logoUrl={clinicLogo}
+          portraitUrl={MARIANA_PORTRAIT}
+          benefits={activeBenefits}
+          registration={crpCrm}
+          whatsappUrl={whatsappUrl}
+        />
       ) : (
       <>
       {/* ================= 1. HERO SECTION (Referência Visual) ================= */}
@@ -830,10 +841,11 @@ export default async function HomePage() {
                     : hasAboutMedia ? "max-h-[500px]" : "aspect-4/3"
                 }`}
               >
-                {isMarianaSite && !hasAboutMedia ? (
+                {showAboutLogo ? (
                   <Image
-                    src={MARIANA_LOGO}
-                    alt={`Logo de ${MARIANA_NAME}`}
+                    src={aboutMediaUrl || clinicLogo}
+                    alt={`Logo de ${professionalName}`}
+                    unoptimized
                     width={1292}
                     height={1217}
                     sizes="(min-width: 768px) 210px, 55vw"

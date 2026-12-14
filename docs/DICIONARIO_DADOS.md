@@ -1188,7 +1188,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 - **Tabela MySQL:** `SiteSettings`
 - **Descrição sucinta:** Configurações gerais de apresentação visual, seções e conteúdo do Site público.
 - **Finalidade de negócio:** Armazenar nome do consultório, slogan, textos e visibilidade de seções, logotipos, favicon, paleta visual de cores customizável, endereço físico e redes sociais.
-- **Instalação inicial:** O setup grava Chamada Fisio como nome padrão do site, os textos da Mariana e a paleta verde-oliva. Os valores padrão da tabela abaixo descrevem o esquema, que conserva os valores herdados para compatibilidade.
+- **Instalação inicial:** O setup grava Chamada Fisio como nome padrão do site, os textos da Mariana, os indicadores da capa, as URLs das mídias incluídas na aplicação e a paleta verde-oliva. Os valores padrão da tabela abaixo descrevem o esquema, que conserva valores herdados para compatibilidade. O build sincroniza padrões antigos uma vez usando o registro `INITIALIZE_CHAMADA_FISIO_BRANDING` de `AuditLog`.
 - **Módulo do PSI:** Site Público (`/`, `/site`), Editor do Site (`/admin/minisite`) e Personalização Visual (`/admin/configuracoes?tab=aparencia`).
 - **Informações sensíveis:** Não.
 
@@ -1286,7 +1286,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 - **Tabela MySQL:** `ProfessionalProfile`
 - **Descrição sucinta:** Biografia e perfil público do profissional responsável.
 - **Finalidade de negócio:** Exibir foto, título profissional, registro de classe e biografia na página pública do consultório.
-- **Instalação inicial:** O setup usa Mariana de Oliveira como nome padrão e Fisioterapeuta como título. O site resolve o nome genérico de instalações antigas na leitura e usa as imagens do projeto quando não há mídia personalizada.
+- **Instalação inicial:** O setup usa Mariana de Oliveira como nome padrão e Fisioterapeuta como título. A sincronização de instalações antigas atualiza o nome genérico do perfil e da conta titular. Credenciais, contatos e valores personalizados são preservados.
 - **Módulo do PSI:** MiniSite Público e Configurações (`/admin/configuracoes`).
 
 #### B. Dicionário Completo de Campos

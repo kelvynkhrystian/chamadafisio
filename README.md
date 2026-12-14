@@ -60,7 +60,7 @@ npm run build
 npm start
 ```
 
-O build gera o cliente Prisma, **aplica as migrações no banco indicado por `DATABASE_URL`** e compila o Next.js. Confira a conexão antes de executar. Configure os provedores em **Admin → Integrações** e as rotinas agendadas conforme o [guia de implantação](docs/DEPLOYMENT.md).
+O build gera o cliente Prisma, **aplica as migrações no banco indicado por `DATABASE_URL`**, sincroniza os padrões da marca quando necessário e compila o Next.js. Confira a conexão antes de executar. Configure os provedores em **Admin → Integrações** e as rotinas agendadas conforme o [guia de implantação](docs/DEPLOYMENT.md).
 
 Para publicar o site nos mecanismos de busca, preencha **Nome do Consultório / Site** e **Especialidade / Título Profissional** em **Admin → Site**. O sitemap da instalação lista a home quando o domínio e os dados de publicação estão configurados.
 

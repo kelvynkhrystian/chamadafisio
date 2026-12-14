@@ -66,7 +66,7 @@
 }
 
 .name {
-  color: #49613c;
+  color: color-mix(in srgb, var(--primary) 70%, #10200c);
   font-size: clamp(1.89rem, 9.36vw, 4.275rem);
   line-height: 1;
   text-wrap: balance;
@@ -83,7 +83,7 @@
 
 .subtitle {
   margin-top: 0.8rem;
-  color: #526349;
+  color: color-mix(in srgb, var(--primary) 76%, #111b0d);
   font-size: clamp(0.88rem, 3.6vw, 1.17rem);
   font-weight: 700;
 }
@@ -150,7 +150,6 @@ a.whatsapp:hover {
 
 .benefits {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   width: min(100%, 27rem);
   margin: 1.75rem auto 0;
   padding: 0;
@@ -170,9 +169,9 @@ a.whatsapp:hover {
   border-inline-start: 1px solid #64785340;
 }
 
-.benefits img {
+.benefitIcon {
   width: clamp(2.7rem, 12vw, 4rem);
-  height: auto;
+  aspect-ratio: 1;
   margin-bottom: 0.3rem;
 }
 
@@ -267,11 +266,11 @@ a.whatsapp:hover {
 
 @media (prefers-reduced-motion: no-preference) {
   .logo {
-    animation: logo-in 1100ms cubic-bezier(.2, .65, .25, 1) both;
+    animation: logo-in 2750ms cubic-bezier(.2, .65, .25, 1) both;
   }
 
   .portrait {
-    animation: portrait-in 850ms 80ms cubic-bezier(.2, .65, .25, 1) both;
+    animation: portrait-in 2125ms 200ms cubic-bezier(.2, .65, .25, 1) both;
   }
 
   .logo,

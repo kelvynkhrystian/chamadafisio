@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { normalizeWhatsAppNumber } from "@/lib/phone-utils";
+import { CHAMADA_FISIO, MARIANA_NAME, MARIANA_PROFILE_DEFAULTS, MARIANA_SITE_DEFAULTS, MARIANA_TITLE, publicBrandName } from "@/lib/mariana-brand";
 import packageJson from "../../../../../package.json";
 
 const applicationSectionSchema = z.object({
@@ -87,15 +88,15 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       application: {
-        clinicName: site?.clinicName || "Chamada PSI",
-        tagline: site?.tagline || "Atendimento ético, acolhedor e humanizado.",
+        clinicName: publicBrandName(site?.clinicName) || CHAMADA_FISIO,
+        tagline: site?.tagline ?? MARIANA_SITE_DEFAULTS.tagline,
         appVersion: packageJson.version || "1.0.0",
       },
       professional: {
-        fullName: profile?.fullName || adminAccount?.name || "Dr(a). Profissional PSI",
-        displayName: profile?.displayName || profile?.fullName || adminAccount?.name || "Dr(a). Profissional PSI",
+        fullName: publicBrandName(profile?.fullName) || publicBrandName(adminAccount?.name) || MARIANA_NAME,
+        displayName: publicBrandName(profile?.displayName) || publicBrandName(profile?.fullName) || publicBrandName(adminAccount?.name) || MARIANA_NAME,
         crpCrm: profile?.crpCrm || adminAccount?.crpCrm || "",
-        title: profile?.title || "Psicólogo(a) Clínico(a)",
+        title: profile?.title || MARIANA_TITLE,
         phone: adminAccount?.phone || "",
         adminEmail: adminAccount?.email || adminSession.email,
       },
@@ -139,12 +140,10 @@ export async function PUT(req: NextRequest) {
           tagline: (data.tagline || "").trim(),
         },
         create: {
+          ...MARIANA_SITE_DEFAULTS,
           id: "default",
           clinicName: data.clinicName.trim(),
           tagline: (data.tagline || "").trim(),
-          aboutText: "",
-          heroTitle: "Cuidando da sua saúde mental com excelência",
-          heroSubtitle: "Agende sua consulta presencial ou online com praticidade e total sigilo.",
         },
       });
       message = "Dados da aplicação atualizados com sucesso.";
@@ -164,38 +163,52 @@ export async function PUT(req: NextRequest) {
       const normalizedAdminPhone = hasPhoneField
         ? normalizeWhatsAppNumber(data.phone) || (data.phone || "").trim()
         : undefined;
+      const fullName = data.fullName.trim();
 
-      await prisma.professionalProfile.upsert({
-        where: { id: "default" },
-        update: {
-          fullName: data.fullName.trim(),
-          ...(hasDisplayNameField ? { displayName: (data.displayName || "").trim() || null } : {}),
-          ...(hasCrpCrmField ? { crpCrm: (data.crpCrm || "").trim() || "CRP" } : {}),
-          ...(hasTitleField ? { title: (data.title || "").trim() || "Psicólogo(a) Clínico(a)" } : {}),
-        },
-        create: {
-          id: "default",
-          fullName: data.fullName.trim(),
-          displayName: (data.displayName || "").trim() || null,
-          crpCrm: (data.crpCrm || "").trim() || "CRP",
-          title: (data.title || "").trim() || "Psicólogo(a) Clínico(a)",
-          bio: "",
-        },
-      });
+      await prisma.$transaction(async (tx) => {
+        const previous = await tx.professionalProfile.findUnique({
+          where: { id: "default" },
+          select: { fullName: true, displayName: true },
+        });
+        const displayName = hasDisplayNameField
+          ? data.displayName?.trim() || null
+          : previous?.displayName === previous?.fullName ? fullName : undefined;
 
-      const firstAdmin = await prisma.adminAccount.findFirst({
-        orderBy: { createdAt: "asc" },
-      });
-      if (firstAdmin) {
-        await prisma.adminAccount.update({
-          where: { id: firstAdmin.id },
+        await tx.professionalProfile.upsert({
+          where: { id: "default" },
+          update: {
+            fullName,
+            displayName,
+            ...(hasCrpCrmField ? { crpCrm: (data.crpCrm || "").trim() } : {}),
+            ...(hasTitleField ? { title: (data.title || "").trim() || MARIANA_TITLE } : {}),
+          },
+          create: {
+            ...MARIANA_PROFILE_DEFAULTS,
+            id: "default",
+            fullName,
+            displayName: displayName ?? null,
+            crpCrm: (data.crpCrm || "").trim(),
+            title: (data.title || "").trim() || MARIANA_TITLE,
+          },
+        });
+        await tx.adminAccount.update({
+          where: { id: adminSession.userId },
           data: {
-            name: data.fullName.trim(),
-            ...(hasCrpCrmField && data.crpCrm ? { crpCrm: data.crpCrm.trim() } : {}),
+            name: fullName,
+            ...(hasCrpCrmField ? { crpCrm: (data.crpCrm || "").trim() } : {}),
             ...(hasPhoneField ? { phone: normalizedAdminPhone || "" } : {}),
           },
         });
-      }
+        await tx.auditLog.create({
+          data: {
+            userId: adminSession.userId,
+            userRole: adminSession.role,
+            action: "UPDATE_PROFESSIONAL_PROFILE",
+            resource: "ProfessionalProfile",
+            resourceId: "default",
+          },
+        });
+      }, { isolationLevel: "Serializable" });
       message = "Dados do profissional atualizados com sucesso.";
     } else if (section === "contact") {
       const parsed = contactSectionSchema.safeParse(body);
@@ -218,12 +231,8 @@ export async function PUT(req: NextRequest) {
           instagram: formattedInstagram,
         },
         create: {
+          ...MARIANA_SITE_DEFAULTS,
           id: "default",
-          clinicName: "Chamada PSI",
-          tagline: "Atendimento ético, acolhedor e humanizado.",
-          aboutText: "",
-          heroTitle: "Cuidando da sua saúde mental com excelência",
-          heroSubtitle: "Agende sua consulta presencial ou online com praticidade e total sigilo.",
           whatsappNumber: normalizedWhatsApp || null,
           phone: (data.phone || "").trim() || null,
           email: (data.email || "").trim() || null,
@@ -256,12 +265,10 @@ export async function PUT(req: NextRequest) {
             instagram: formattedInstagram,
           },
           create: {
+            ...MARIANA_SITE_DEFAULTS,
             id: "default",
             clinicName: data.clinicName.trim(),
             tagline: (data.tagline || "").trim(),
-            aboutText: "",
-            heroTitle: "Cuidando da sua saúde mental com excelência",
-            heroSubtitle: "Agende sua consulta presencial ou online com praticidade e total sigilo.",
             whatsappNumber: normalizedWhatsApp || null,
             phone: (data.phone || "").trim() || null,
             email: (data.email || "").trim() || null,
@@ -274,16 +281,16 @@ export async function PUT(req: NextRequest) {
           update: {
             fullName: data.fullName.trim(),
             displayName: (data.displayName || "").trim() || null,
-            crpCrm: (data.crpCrm || "").trim() || "CRP",
-            title: (data.title || "").trim() || "Psicólogo(a) Clínico(a)",
+            crpCrm: (data.crpCrm || "").trim(),
+            title: (data.title || "").trim() || MARIANA_TITLE,
           },
           create: {
+            ...MARIANA_PROFILE_DEFAULTS,
             id: "default",
             fullName: data.fullName.trim(),
             displayName: (data.displayName || "").trim() || null,
-            crpCrm: (data.crpCrm || "").trim() || "CRP",
-            title: (data.title || "").trim() || "Psicólogo(a) Clínico(a)",
-            bio: "",
+            crpCrm: (data.crpCrm || "").trim(),
+            title: (data.title || "").trim() || MARIANA_TITLE,
           },
         }),
       ]);
@@ -323,15 +330,15 @@ export async function PUT(req: NextRequest) {
       success: true,
       message,
       application: {
-        clinicName: updatedSite?.clinicName || "Chamada PSI",
-        tagline: updatedSite?.tagline || "Atendimento ético, acolhedor e humanizado.",
+        clinicName: publicBrandName(updatedSite?.clinicName) || CHAMADA_FISIO,
+        tagline: updatedSite?.tagline ?? MARIANA_SITE_DEFAULTS.tagline,
         appVersion: packageJson.version || "1.0.0",
       },
       professional: {
-        fullName: updatedProfile?.fullName || firstAdmin?.name || "Dr(a). Profissional PSI",
-        displayName: updatedProfile?.displayName || updatedProfile?.fullName || firstAdmin?.name || "Dr(a). Profissional PSI",
+        fullName: updatedProfile?.fullName || firstAdmin?.name || MARIANA_NAME,
+        displayName: updatedProfile?.displayName || updatedProfile?.fullName || firstAdmin?.name || MARIANA_NAME,
         crpCrm: updatedProfile?.crpCrm || firstAdmin?.crpCrm || "",
-        title: updatedProfile?.title || "Psicólogo(a) Clínico(a)",
+        title: updatedProfile?.title || MARIANA_TITLE,
         phone: firstAdmin?.phone || "",
         adminEmail: firstAdmin?.email || adminSession.email,
       },

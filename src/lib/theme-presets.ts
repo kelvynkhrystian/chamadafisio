@@ -1,3 +1,5 @@
+import { MARIANA_PALETTE, MARIANA_THEME } from "./mariana-brand";
+
 export interface ThemePalette {
   key: string;
   label: string;
@@ -11,6 +13,12 @@ export interface ThemePalette {
 }
 
 export const THEME_PRESETS: Record<string, ThemePalette> = {
+  [MARIANA_THEME]: {
+    key: MARIANA_THEME,
+    label: "Verde-oliva",
+    swatch: MARIANA_PALETTE.primaryColor,
+    ...MARIANA_PALETTE,
+  },
   AMARELO: {
     key: "AMARELO",
     label: "Amarelo",

@@ -6,7 +6,7 @@ Este documento fornece as instruções completas para instalação, configuraç�
 
 ## 1. Requisitos do Sistema
 
-- **Runtime:** Node.js v18.17.0+ ou v20+ (Recomendado Node v20 LTS ou v22 LTS).
+- **Runtime:** Node.js 22 LTS, usado pelo Next.js e pelo script de sincronização da identidade.
 - **Banco de Dados:** MySQL 8.0+ ou MariaDB 10.5+ com suporte a transações ACID (`InnoDB`).
 - **Armazenamento:** Disco local persistente com permissão de escrita fora do diretório público (`./storage/uploads` e `./storage/backups`).
 - **Logo, favicon e mídias públicas:** Defina `PUBLIC_UPLOADS_DIR` para o mesmo diretório persistente em todos os deploys. Ao mudar esse caminho, copie os arquivos públicos existentes preservando as subpastas, inclusive `branding/`. As URLs `/uploads/...` são servidas pela aplicação a partir desse diretório.
@@ -51,13 +51,8 @@ Use o domínio público da instalação em `APP_URL` e preencha **Nome do Consul
    ```
    > **Atenção:** Em ambiente de produção, **nunca** utilize `prisma db push --force-reset`. Use sempre `prisma migrate deploy`.
 
-3. **Provisionamento Seguro do Administrador Inicial:**
-   - O PSI não possui cadastro público de administrador.
-   - Para criar o usuário inicial em um servidor novo, execute o script de provisionamento seguro ou defina uma senha forte com bcrypt:
-   ```bash
-   node -e "const bcrypt = require('bcryptjs'); bcrypt.hash('SuaSenhaForte123!', 10).then(h => console.log('Hash:', h));"
-   ```
-   Insira o registro diretamente na tabela `AdminAccount` garantindo que a senha seja substituída e que não permaneçam credenciais de desenvolvimento (`adminpsi`).
+3. O `npm run build` executa as migrações e roda `npm run db:sync-branding` antes de compilar. Em um banco de uma instalação anterior, esse comando aplica os padrões do Chamada Fisio uma vez e preserva a conta, os contatos e as personalizações existentes.
+4. Em um banco novo, abra `/setup` e use o `ADMIN_SETUP_CODE` da instalação para criar a conta titular. O assistente grava junto os dados iniciais da Mariana, as mídias do projeto e a paleta verde-oliva. Mantenha o mesmo banco e a mesma `PSI_ENCRYPTION_KEY` nas próximas implantações.
 
 ---
 

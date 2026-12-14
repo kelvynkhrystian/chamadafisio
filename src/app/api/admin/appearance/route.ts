@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { THEME_PRESETS } from "@/lib/theme-presets";
+import { MARIANA_PALETTE, MARIANA_SITE_DEFAULTS, MARIANA_THEME, usesInheritedPalette } from "@/lib/mariana-brand";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import { cleanupReplacedSiteMediaAfterSave } from "@/lib/site-media-cleanup";
 
@@ -15,7 +16,7 @@ const updateAppearanceSchema = z.object({
   logoHorizontalUrl: z.string().nullable().optional(),
   faviconUrl: z.string().nullable().optional(),
   abandonedUrls: z.array(z.string()).optional(),
-  themeName: z.string().optional().default("VERDE"),
+  themeName: z.string().optional().default(MARIANA_THEME),
   primaryColor: hexColorSchema.optional(),
   secondaryColor: hexColorSchema.optional(),
   accentColor: hexColorSchema.optional(),
@@ -32,17 +33,18 @@ export async function GET() {
       where: { id: "default" },
     });
 
+    const storedPalette = usesInheritedPalette(site) ? null : site;
     return NextResponse.json({
-      logoUrl: site?.logoUrl || null,
-      logoHorizontalUrl: site?.logoHorizontalUrl || null,
-      faviconUrl: site?.faviconUrl || null,
-      themeName: site?.themeName || "VERDE",
-      primaryColor: site?.primaryColor || "#16A34A",
-      secondaryColor: site?.secondaryColor || "#DCFCE7",
-      accentColor: site?.accentColor || "#86EFAC",
-      buttonColor: site?.buttonColor || site?.primaryColor || "#16A34A",
-      backgroundColor: site?.backgroundColor || "#F0FDF4",
-      textColor: site?.textColor || "#14532D",
+      logoUrl: site?.logoUrl || (site?.logoHorizontalUrl ? null : MARIANA_SITE_DEFAULTS.logoUrl),
+      logoHorizontalUrl: site?.logoHorizontalUrl || (site?.logoUrl ? null : MARIANA_SITE_DEFAULTS.logoHorizontalUrl),
+      faviconUrl: site?.faviconUrl || MARIANA_SITE_DEFAULTS.faviconUrl,
+      themeName: storedPalette?.themeName || MARIANA_THEME,
+      primaryColor: storedPalette?.primaryColor || MARIANA_PALETTE.primaryColor,
+      secondaryColor: storedPalette?.secondaryColor || MARIANA_PALETTE.secondaryColor,
+      accentColor: storedPalette?.accentColor || MARIANA_PALETTE.accentColor,
+      buttonColor: storedPalette?.buttonColor || storedPalette?.primaryColor || MARIANA_PALETTE.buttonColor,
+      backgroundColor: storedPalette?.backgroundColor || MARIANA_PALETTE.backgroundColor,
+      textColor: storedPalette?.textColor || MARIANA_PALETTE.textColor,
     });
   } catch (error: unknown) {
     if (error instanceof Error && (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN")) {
@@ -110,7 +112,7 @@ export async function PUT(req: NextRequest) {
         update: imageFields,
         create: {
           id: "default",
-          aboutText: "Consultório de Psicologia & Psiquiatria",
+          ...MARIANA_SITE_DEFAULTS,
           logoUrl: logoUrl ?? null,
           logoHorizontalUrl: logoHorizontalUrl ?? null,
           faviconUrl: faviconUrl ?? null,
@@ -145,7 +147,7 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    const fallbackPreset = THEME_PRESETS.VERDE;
+    const fallbackPreset = THEME_PRESETS[MARIANA_THEME];
     let finalPrimary = primaryColor || fallbackPreset.primaryColor;
     let finalButton = buttonColor || finalPrimary;
     let finalSecondary = secondaryColor || fallbackPreset.secondaryColor;
@@ -188,7 +190,7 @@ export async function PUT(req: NextRequest) {
             update: themeFields,
             create: {
               id: "default",
-              aboutText: "Consultório de Psicologia & Psiquiatria",
+              ...MARIANA_SITE_DEFAULTS,
               ...themeFields,
             },
           })
@@ -197,7 +199,7 @@ export async function PUT(req: NextRequest) {
             update: { ...imageFields, ...themeFields },
             create: {
               id: "default",
-              aboutText: "Consultório de Psicologia & Psiquiatria",
+              ...MARIANA_SITE_DEFAULTS,
               logoUrl: logoUrl ?? null,
               logoHorizontalUrl: logoHorizontalUrl ?? null,
               faviconUrl: faviconUrl ?? null,

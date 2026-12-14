@@ -125,13 +125,13 @@ Os **metadados** dos anexos (nome original, tamanho em bytes, tipo MIME, data) f
 
 ### 15. Onde ficam as configurações de aparência?
 Na tabela **`SiteSettings`** (modelo Prisma `SiteSettings`, linha fixa `id = "default"`).
-- O primeiro acesso grava a identidade Chamada Fisio e a paleta verde-oliva no site, junto com o perfil inicial de Mariana de Oliveira em `ProfessionalProfile`. A leitura pública reconhece os valores genéricos herdados e exibe a marca atual preservando os registros existentes.
+- O primeiro acesso grava a paleta verde-oliva, o perfil de Mariana de Oliveira e os caminhos das mídias da marca incluídas na aplicação. Ao implantar sobre um banco existente, o build executa `npm run db:sync-branding` após as migrações. A sincronização usa a camada de criptografia da aplicação e é aplicada uma vez. Ela preenche valores ausentes, substitui padrões herdados conhecidos e preserva as credenciais e personalizações.
 - Guarda os caminhos do logotipo padrão (`logoUrl`), logotipo horizontal (`logoHorizontalUrl`), favicon (`faviconUrl`) e os códigos HEX da paleta de cores:
   - `primaryColor` (cor primária)
   - `secondaryColor` (cor secundária)
   - `accentColor` (cor de destaque)
   - `buttonColor` (cor dos botões)
-  - `heroBgMode`, `heroBgDetectedColor`, `heroBgCustomColor`, `heroBgStatus`, `heroBgMediaRef` (cor de fundo compartilhada pela capa e pelos fluxos públicos, com `#F6F5EE` como padrão)
+  - `heroBgMode`, `heroBgDetectedColor`, `heroBgCustomColor`, `heroBgStatus`, `heroBgMediaRef` (cor de fundo compartilhada pela capa e pelos fluxos públicos. Sem cor manual ou detectada, usa o fundo da paleta, com `#F8FAF5` como padrão.)
   - `heroMobileMediaType`, `heroMobileMediaUrl`, `heroMobilePlaybackSpeed`, `heroMobileBgDetectedColor`, `heroMobileBgStatus`, `heroMobileBgMediaRef` (mídia móvel independente e metadados de detecção. A cor detectada na mídia móvel serve de fallback para a cor automática compartilhada.)
   - `heroPlaybackSpeed`, `aboutPlaybackSpeed` (multiplicadores de velocidade `0.5x`, `1x`, `2x` para vídeos e ZIPs)
 - O painel oferece lembretes no aplicativo e por e-mail. Registros históricos dos outros canais são preservados no banco para auditoria e compatibilidade.

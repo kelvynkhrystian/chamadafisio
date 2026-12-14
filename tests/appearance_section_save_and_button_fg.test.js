@@ -2,10 +2,25 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const ts = require("typescript");
 
 test("Appearance Settings, Independent Section Saving & Global Light Mode White Button Foreground", async (t) => {
   await t.test("1. resolveAccessibleButtonBg garante contraste >= 4.5:1 com texto branco", () => {
-    const themePresets = require("../src/lib/theme-presets.ts");
+    const previousLoader = require.extensions[".ts"];
+    let themePresets;
+    try {
+      require.extensions[".ts"] = (module, filename) => {
+        const { outputText } = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+          compilerOptions: { module: ts.ModuleKind.CommonJS },
+        });
+        module._compile(outputText, filename);
+      };
+      themePresets = require("../src/lib/theme-presets.ts");
+    } finally {
+      if (previousLoader) require.extensions[".ts"] = previousLoader;
+      else delete require.extensions[".ts"];
+    }
+    assert.equal(themePresets.THEME_PRESETS.VERDE_OLIVA.primaryColor, "#677D57");
     const samples = [
       "#FFFFFF",
       "#FACC15",

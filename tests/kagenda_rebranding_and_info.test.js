@@ -42,11 +42,11 @@ test("Configurações: Aba 'Info' adicionada com dados do app, desenvolvedor e s
     settingsPage.includes("Desenvolvedor FullStack"),
     "Aba Info deve exibir 'Desenvolvedor FullStack'"
   );
-  assert.ok(settingsPage.includes("Chamada PSI"), "Aba Info deve exibir 'Chamada PSI'");
+  assert.ok(settingsPage.includes("Chamada Fisio"), "Aba Info deve exibir 'Chamada Fisio'");
   assert.ok(settingsPage.includes("Versão 1.0"), "Aba Info deve exibir 'Versão 1.0'");
   assert.ok(settingsPage.includes("5598991054292"), "Aba Info deve conter o WhatsApp 5598991054292");
   assert.ok(
-    settingsPage.includes("Ol%C3%A1%2C%20vim%20do%20Chamada%20PSI%2C%20preciso%20de%20suporte"),
+    settingsPage.includes("Ol%C3%A1%2C%20vim%20do%20Chamada%20Fisio%2C%20preciso%20de%20suporte"),
     "Aba Info deve conter o link do botão de suporte com a mensagem correta"
   );
 });

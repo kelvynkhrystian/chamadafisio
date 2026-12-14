@@ -9,6 +9,7 @@ import {
 } from "pulsoicon-react";
 import { Button } from "@/components/ui/button";
 import { DEFAULT_HERO_BACKGROUND, resolveHeroBackgroundColor } from "@/lib/hero-background";
+import { MARIANA_NAME, MARIANA_TITLE } from "@/lib/mariana-brand";
 
 export interface HeroBackgroundColorPanelProps {
   heroBgMode: "AUTO" | "MANUAL";
@@ -31,7 +32,7 @@ export interface HeroBackgroundColorPanelProps {
 }
 
 const STUDIO_BG_PRESETS: ReadonlyArray<{ label: string; hex: string }> = [
-  { label: "Creme Padrão", hex: DEFAULT_HERO_BACKGROUND },
+  { label: "Verde claro padrão", hex: DEFAULT_HERO_BACKGROUND },
   { label: "Linho Claro", hex: "#F5F1EA" },
   { label: "Estúdio Quente", hex: "#EBE9DF" },
   { label: "Areia Suave", hex: "#E6E4DA" },
@@ -62,9 +63,9 @@ export function HeroBackgroundColorPanel({
   isDirty,
   isSaving,
   onSave,
-  previewName = "Dra. Helena Martins",
-  previewTitle = "PSICÓLOGA CLÍNICA",
-  previewCrp = "CRP 06/184920",
+  previewName = MARIANA_NAME,
+  previewTitle = MARIANA_TITLE,
+  previewCrp = "",
 }: HeroBackgroundColorPanelProps) {
   const sharedColors = { heroBgDetectedColor, heroMobileBgDetectedColor };
   const autoColor = resolveHeroBackgroundColor(sharedColors);

@@ -5,7 +5,7 @@ import { AUTH_COOKIE_NAME, AUTH_SESSION_MAX_AGE, hashPassword, signToken } from 
 import { hasAdminSetupCode, verifyAdminSetupCode } from "@/lib/admin-setup-code";
 import { initializeDefaultGateways } from "@/lib/payments/registry";
 import { normalizeWhatsAppNumber } from "@/lib/phone-utils";
-import { CHAMADA_FISIO, MARIANA_ABOUT, MARIANA_NAME, MARIANA_PALETTE, MARIANA_SUBTITLE, MARIANA_TITLE } from "@/lib/mariana-brand";
+import { CHAMADA_FISIO, MARIANA_NAME, MARIANA_PROFILE_DEFAULTS, MARIANA_SITE_DEFAULTS, MARIANA_TITLE } from "@/lib/mariana-brand";
 
 const setupSchema = z.object({
   setupCode: z.string().min(1, "Informe o código de instalação configurado na .env."),
@@ -117,12 +117,12 @@ export async function POST(req: NextRequest) {
           title: MARIANA_TITLE,
         },
         create: {
+          ...MARIANA_PROFILE_DEFAULTS,
           id: "default",
           fullName: finalName,
           displayName: finalName,
           crpCrm: finalCrpCrm,
           title: MARIANA_TITLE,
-          bio: MARIANA_ABOUT,
         },
       });
 
@@ -134,13 +134,10 @@ export async function POST(req: NextRequest) {
           whatsappNumber: normalizedPhone,
         },
         create: {
+          ...MARIANA_SITE_DEFAULTS,
           id: "default",
           clinicName: finalClinicName,
-          tagline: MARIANA_SUBTITLE,
           heroTitle: finalName,
-          heroSubtitle: MARIANA_SUBTITLE,
-          aboutText: MARIANA_ABOUT,
-          ...MARIANA_PALETTE,
           phone: normalizedPhone,
           whatsappNumber: normalizedPhone,
         },
