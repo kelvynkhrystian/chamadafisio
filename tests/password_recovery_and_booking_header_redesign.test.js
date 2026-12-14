@@ -10,7 +10,7 @@ test("1. Recuperar Senha: Identidade visual consistente com /agendar, Light Mode
 
   // Modo claro estrito e fundo configurável, com o mesmo padrão de /agendar
   assert.ok(content.includes('data-theme="light"'), "Deve forçar data-theme light");
-  assert.ok(content.includes("bg-[var(--public-page-bg)]"), "Deve usar a mesma cor de fundo da capa");
+  assert.ok(content.includes("public-floral-background"), "Deve usar o mesmo fundo da capa");
   assert.equal(
     content.includes("ThemeToggle"),
     false,

@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { resolvePublicOrigin } from "./public-origin";
+import { publicBrandName } from "./mariana-brand";
 
 export function getHomeCanonicalUrl(): URL | null {
   const url = new URL("/", resolvePublicOrigin());
@@ -16,9 +17,9 @@ export function buildHomeSeo(
   profile: { title: string } | null
 ) {
   const url = getHomeCanonicalUrl();
-  const name = normalizeSeoText(site?.clinicName);
+  const name = normalizeSeoText(publicBrandName(site?.clinicName));
   const specialty = normalizeSeoText(profile?.title);
-  if (!url || !name || /^(PSI|Chamada PSI)$/i.test(name) || !specialty) return null;
+  if (!url || !name || !specialty) return null;
 
   const city = site?.showLocation && site.address?.trim() ? normalizeSeoText(site.addressCity) : "";
   const specialtyAndLocation = city ? `${specialty} em ${city}` : specialty;

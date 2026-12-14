@@ -16,8 +16,10 @@ import {
   HelpCircle,
   Home,
   ChevronRight,
+  Stethoscope,
 } from "pulsoicon-react";
 import { extractFirstName, getUserInitials } from "@/lib/header-profile";
+import { CHAMADA_FISIO, MARIANA_HEADER_LOGO, publicBrandName } from "@/lib/mariana-brand";
 
 export interface HeaderUser {
   name: string;
@@ -27,6 +29,7 @@ export interface HeaderUser {
 export interface MiniSiteHeaderProps {
   logoHorizontalUrl?: string | null;
   logoUrl?: string | null;
+  logoFallbackStyle?: "display";
   clinicName?: string;
   professionalName?: string;
   crpCrm?: string | null;
@@ -44,7 +47,8 @@ export interface MiniSiteHeaderProps {
 export function MiniSiteHeader({
   logoHorizontalUrl: rawLogoHorizontalUrl,
   logoUrl: rawLogoUrl,
-  clinicName = "Chamada PSI",
+  logoFallbackStyle,
+  clinicName,
   professionalName,
   crpCrm,
   shouldShowLocation = false,
@@ -65,7 +69,9 @@ export function MiniSiteHeader({
     setFailedLogoUrls([]);
   }, [rawLogoHorizontalUrl, rawLogoUrl]);
 
-  const logoHorizontalUrl = rawLogoHorizontalUrl && !failedLogoUrls.includes(rawLogoHorizontalUrl) ? rawLogoHorizontalUrl : null;
+  const usesDefaultLogo = !rawLogoHorizontalUrl && !rawLogoUrl;
+  const horizontalLogo = usesDefaultLogo ? MARIANA_HEADER_LOGO : rawLogoHorizontalUrl;
+  const logoHorizontalUrl = horizontalLogo && !failedLogoUrls.includes(horizontalLogo) ? horizontalLogo : null;
   const logoUrl = rawLogoUrl && !failedLogoUrls.includes(rawLogoUrl) ? rawLogoUrl : null;
 
   const handleLogoError = (event: React.SyntheticEvent<HTMLImageElement>) => {
@@ -75,14 +81,25 @@ export function MiniSiteHeader({
 
   const headerRef = useRef<HTMLElement>(null);
   const logoRef = useRef<HTMLDivElement>(null);
+  const mobileLogoRef = useRef<HTMLAnchorElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);
   const authRef = useRef<HTMLDivElement>(null);
 
-  // Nome neutro de fallback que NUNCA utiliza a marca interna "PSI"
-  const neutralFallbackName =
-    clinicName && clinicName !== "PSI"
-      ? clinicName
-      : professionalName || "Chamada PSI";
+  useEffect(() => {
+    // A imagem pode falhar antes de React conectar o evento onError.
+    const failedSources = [mobileLogoRef.current, logoRef.current]
+      .map((container) => container?.querySelector("img"))
+      .filter((img) => img?.complete && img.naturalWidth === 0)
+      .map((img) => img?.getAttribute("src"))
+      .filter((src): src is string => Boolean(src));
+    if (failedSources.length > 0) {
+      setFailedLogoUrls((urls) => [...new Set([...urls, ...failedSources])]);
+    }
+  }, [logoHorizontalUrl, logoUrl]);
+
+  const neutralFallbackName = publicBrandName(clinicName) || publicBrandName(professionalName) || CHAMADA_FISIO;
+  const useDisplayFallback = logoFallbackStyle === "display" || usesDefaultLogo;
+  const displayFallbackClass = "minisite-name truncate text-lg text-[#49613c]";
 
   // Sincroniza sessão no cliente de forma silenciosa caso tenha ocorrido login/logout em outra aba
   useEffect(() => {
@@ -303,7 +320,7 @@ export function MiniSiteHeader({
   return (
     <header
       ref={headerRef}
-      className="fixed top-0 left-0 right-0 z-50 w-full bg-transparent border-none shadow-none pointer-events-none transition-all duration-300"
+      className={`fixed top-0 left-0 right-0 w-full bg-transparent border-none shadow-none pointer-events-none ${isMenuOpen ? "z-[60]" : "z-50"}`}
     >
       {/* ================= 1. CABEÇALHO MOBILE ================= */}
       <div
@@ -326,9 +343,10 @@ export function MiniSiteHeader({
           {backButton}
           <Link
             id="hero-header-mobile-logo"
+            ref={mobileLogoRef}
             href="/"
             onClick={handleLogoClick}
-            className={`min-h-[44px] min-w-[44px] flex items-center shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 cursor-pointer ${isInnerPage ? "absolute left-1/2 -translate-x-1/2 justify-center" : ""}`}
+            className={`min-h-[44px] min-w-[44px] flex items-center gap-2 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/50 cursor-pointer ${isInnerPage ? "absolute left-1/2 -translate-x-1/2 justify-center" : ""}`}
             aria-label="Voltar ao início"
           >
             {logoHorizontalUrl ? (
@@ -336,19 +354,21 @@ export function MiniSiteHeader({
                 src={logoHorizontalUrl}
                 alt={neutralFallbackName}
                 onError={handleLogoError}
-                className="h-[21px] sm:h-6 w-auto max-w-[128px] sm:max-w-[158px] object-contain transition-transform active:scale-98"
+                className={`${useDisplayFallback ? "h-7 w-auto max-w-[min(58vw,12.5rem)] object-contain" : "h-[21px] sm:h-6 w-auto max-w-[128px] sm:max-w-[158px] object-contain"} transition-transform active:scale-98`}
               />
             ) : logoUrl ? (
               <img
                 src={logoUrl}
                 alt={neutralFallbackName}
                 onError={handleLogoError}
-                className="h-[21px] sm:h-6 w-auto max-w-[98px] object-contain rounded-sm"
+                className={`w-auto max-w-[98px] object-contain rounded-sm ${useDisplayFallback ? "h-8" : "h-[21px] sm:h-6"}`}
               />
+            ) : useDisplayFallback ? (
+              <span className={`max-w-[12rem] ${displayFallbackClass}`}>{neutralFallbackName}</span>
             ) : (
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <div className="w-6 h-6 rounded bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center font-serif font-black text-[15px] shrink-0">
-                  Ψ
+                  <Stethoscope className="size-4" aria-hidden="true" />
                 </div>
                 <span className="text-[15px] sm:text-[16px] font-semibold tracking-tight text-slate-900 truncate max-w-[96px] min-[375px]:max-w-[128px] sm:max-w-[190px]">
                   {neutralFallbackName}
@@ -399,10 +419,10 @@ export function MiniSiteHeader({
                   src={logoHorizontalUrl || logoUrl || undefined}
                   onError={handleLogoError}
                   alt={neutralFallbackName}
-                  className="h-8 w-auto min-w-0 max-w-[min(100%,150px)] object-contain lg:max-w-[min(100%,192px)]"
+                  className={`h-8 w-auto min-w-0 object-contain ${useDisplayFallback && logoHorizontalUrl ? "max-w-[min(100%,224px)]" : "max-w-[min(100%,150px)] lg:max-w-[min(100%,192px)]"}`}
                 />
               ) : (
-                <span className="truncate text-sm">{neutralFallbackName}</span>
+                <span className={useDisplayFallback ? displayFallbackClass : "truncate text-sm"}>{neutralFallbackName}</span>
               )}
             </Link>
           </div>
@@ -482,7 +502,7 @@ export function MiniSiteHeader({
         <>
           {/* Fundo Escurecido com Fechamento ao Tocar (abaixo do header flutuante z-30) */}
           <div
-            className="fixed inset-0 bg-black/45 backdrop-blur-xs z-30 md:hidden animate-backdrop-fade pointer-events-auto cursor-pointer"
+            className="fixed inset-0 bg-black/55 backdrop-blur-xs z-30 md:hidden animate-backdrop-fade pointer-events-auto cursor-pointer"
             onClick={handleLinkClick}
             aria-hidden="true"
           />

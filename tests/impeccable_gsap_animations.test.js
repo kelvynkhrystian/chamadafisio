@@ -76,7 +76,7 @@ test("4. MiniSite: Preservação estrita dos players de mídia (Frames ZIP, Víd
   assert.ok(homeSrc.includes('slot="about"'), "Slot 2 (About) deve ser preservado");
 
   // Controlador de movimento montado
-  assert.ok(homeSrc.includes("<MiniSiteMotionController />"), "MiniSite deve montar o MiniSiteMotionController");
+  assert.ok(homeSrc.includes("<MiniSiteMotionController legacyHeroEntrance={!useMarianaHero} />"), "MiniSite deve manter a entrada original quando usa o player");
 });
 
 test("5. Painel Interno (Admin e Paciente): Micro-interações sutis (120-240ms) sem lentidão", () => {

@@ -27,7 +27,7 @@ test("1. MiniSiteHeader — Ausência da Marca 'PSI' e Uso Estrito da Logo Horiz
 
   // Não exibe a palavra "PSI" isolada como texto visível de marca
   assert.strictEqual(
-    content.includes('clinicName !== "PSI"'),
+    content.includes("publicBrandName(clinicName)"),
     true,
     "Deve filtrar e nunca substituir pelo nome interno 'PSI'"
   );
@@ -276,9 +276,9 @@ test("8. Smooth Scrolling e Margens de Rolagem (Scroll Offsets)", () => {
   // Seções com scroll-mt-20
   assert.strictEqual(homeContent.includes('id="inicio"'), true, "Hero deve conter id=\"inicio\"");
   assert.strictEqual(homeContent.includes('id="atendimentos" className="py-16 px-4 bg-white scroll-mt-20"'), true, "Atendimentos com scroll-mt-20");
-  assert.strictEqual(homeContent.includes('id="sobre" className="py-16 px-4 bg-[#F8F5EE] border-y border-slate-200/60 scroll-mt-20"'), true, "Sobre Mim com scroll-mt-20");
+  assert.strictEqual(homeContent.includes('id="sobre" className="py-16 px-4 public-floral-background border-y border-slate-200/60 scroll-mt-20"'), true, "Sobre Mim com scroll-mt-20");
   assert.strictEqual(homeContent.includes('id="diferenciais" className="py-16 px-4 bg-white scroll-mt-20"'), true, "Diferenciais com scroll-mt-20");
-  assert.strictEqual(homeContent.includes('id="como-funciona" className="py-16 px-4 bg-[#F8F5EE] scroll-mt-20"'), true, "Como Funciona com scroll-mt-20");
+  assert.strictEqual(homeContent.includes('id="como-funciona" className="py-16 px-4 public-floral-background scroll-mt-20"'), true, "Como Funciona com scroll-mt-20");
 });
 
 test("9. Validação do Servidor: getSession() Injetado no MiniSiteHeader", () => {

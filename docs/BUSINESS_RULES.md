@@ -66,6 +66,8 @@ Este documento detalha as políticas de funcionamento, transições de estado e 
 
 ## 4. Cadastro de Pacientes e Proteção a Menores
 
+A instalação nova começa com a marca Chamada Fisio, o perfil público de Mariana de Oliveira e a paleta verde-oliva. Os dados de apresentação personalizados pelo titular prevalecem sobre o modelo padrão. O site trata o nome, os textos e a paleta genéricos do setup anterior ao exibi-los em instalações existentes.
+
 O cadastro público, inclusive na etapa de identificação do agendamento, envia um código de seis dígitos para confirmar o endereço de e-mail. O código vale 10 minutos. A conta e a aceitação dos termos são criadas na mesma transação que consome o código. O paciente segue para o fluxo que iniciou o cadastro.
 
 O mesmo e-mail pode pedir outro código após 60 segundos. Após cinco envios, o próximo fica disponível uma hora depois do último. Cinco códigos incorretos bloqueiam a confirmação e novos envios por uma hora. O servidor também limita a emissão a cinco códigos por IP e 30 por instalação por hora. O envio exige um provedor que entregue a mensagem ao destinatário.

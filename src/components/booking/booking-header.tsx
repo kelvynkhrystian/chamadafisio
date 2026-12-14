@@ -16,9 +16,11 @@ import {
   ChevronRight,
   Brain,
   Sparkles,
+  Stethoscope,
 } from "pulsoicon-react";
 import { extractFirstName, getUserInitials } from "@/lib/header-profile";
 import { MiniSiteHeader, type MiniSiteHeaderProps } from "@/components/minisite/header";
+import { CHAMADA_FISIO, MARIANA_HEADER_LOGO, publicBrandName } from "@/lib/mariana-brand";
 
 export interface BookingHeaderUser {
   name: string;
@@ -52,9 +54,9 @@ export function BookingHeader({ siteLayout, ...props }: BookingHeaderProps) {
 
 function LegacyBookingHeader({
   onBack,
-  logoHorizontalUrl,
+  logoHorizontalUrl: configuredHorizontalLogo,
   logoUrl,
-  clinicName = "Chamada PSI",
+  clinicName,
   professionalName,
   crpCrm,
   shouldShowLocation = false,
@@ -63,6 +65,7 @@ function LegacyBookingHeader({
   homeUrl = "/",
   className = "",
 }: BookingHeaderProps) {
+  const logoHorizontalUrl = configuredHorizontalLogo || (logoUrl ? undefined : MARIANA_HEADER_LOGO);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [user, setUser] = useState<BookingHeaderUser | null>(currentUser);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -72,11 +75,7 @@ function LegacyBookingHeader({
     setLogoError(false);
   }, [logoHorizontalUrl, logoUrl]);
 
-  // Nome neutro que nunca exibe marcação de fallback "PSI"
-  const neutralFallbackName =
-    clinicName && clinicName !== "PSI"
-      ? clinicName
-      : professionalName || "Chamada PSI";
+  const neutralFallbackName = publicBrandName(clinicName) || publicBrandName(professionalName) || CHAMADA_FISIO;
 
   // Sincroniza sessão silenciosamente no cliente
   useEffect(() => {
@@ -229,7 +228,7 @@ function LegacyBookingHeader({
             ) : (
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <div className="w-7 h-7 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center font-serif font-black text-[15px] shrink-0">
-                  Ψ
+                  <Stethoscope className="size-4" aria-hidden="true" />
                 </div>
                 <span className="text-[14px] font-semibold tracking-tight text-slate-900 truncate max-w-[150px] sm:max-w-[190px]">
                   {neutralFallbackName}
@@ -306,7 +305,7 @@ function LegacyBookingHeader({
               ) : (
                 <div className="flex items-center gap-2 min-w-0">
                   <div className="w-6 h-6 rounded bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center font-serif font-black text-xs shrink-0">
-                    Ψ
+                    <Stethoscope className="size-4" aria-hidden="true" />
                   </div>
                   <span className="text-xs md:text-sm font-semibold tracking-tight text-slate-900 truncate max-w-[140px] md:max-w-[170px]">
                     {neutralFallbackName}

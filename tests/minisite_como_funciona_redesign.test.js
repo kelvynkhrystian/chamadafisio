@@ -7,8 +7,8 @@ test("1. Seção Como Funciona restaurada para o card branco limpo pré-folhas c
   const pageSrc = fs.readFileSync(path.join(process.cwd(), "src", "app", "page.tsx"), "utf-8");
 
   assert.ok(
-    pageSrc.includes('id="como-funciona" className="py-16 px-4 bg-[#F8F5EE] scroll-mt-20"'),
-    "Deve preservar id='como-funciona' e fundo bege #F8F5EE com scroll-mt-20"
+    pageSrc.includes('id="como-funciona" className="py-16 px-4 public-floral-background scroll-mt-20"'),
+    "Deve usar o fundo floral público e manter o espaçamento de navegação da seção"
   );
   assert.ok(
     pageSrc.includes('id="como-funciona-card"') &&

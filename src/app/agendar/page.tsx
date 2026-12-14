@@ -22,6 +22,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { BookingHeader } from "@/components/booking/booking-header";
+import { CHAMADA_FISIO, publicBrandName } from "@/lib/mariana-brand";
 import { BookingStepper } from "@/components/booking/booking-stepper";
 import { SiteFooter } from "@/components/minisite/site-footer";
 import { PatientRegisterForm } from "@/components/auth/patient-register-form";
@@ -678,7 +679,7 @@ function BookingPageContent() {
   return (
     <div
       data-theme="light"
-      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--public-page-bg)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
+      className="public-flow-root min-h-screen flex flex-col justify-between public-floral-background text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
       <PublicFlowMotion />
       {/* 1. Cabeçalho Oficial Dedicado e Minimalista */}
@@ -944,12 +945,12 @@ function BookingPageContent() {
 
               {/* Regra do Pico-Fim: Adicionar ao Calendário em 1 clique + Próximos Passos */}
               {selectedService && selectedSlot && (() => {
-                const calTitle = `${selectedService.name} — ${profile?.displayName || profile?.fullName || site?.clinicName || "Chamada PSI"}`;
+                const calTitle = `${selectedService.name} — ${publicBrandName(profile?.displayName) || publicBrandName(profile?.fullName) || publicBrandName(site?.clinicName) || CHAMADA_FISIO}`;
                 const calLocation =
                   selectedModality === "ONLINE"
                     ? "Teleconsulta Online (link disponível no Portal do Paciente)"
                     : site?.address || "Consultório Presencial";
-                const calDescription = `Consulta agendada via ${site?.clinicName || "Chamada PSI"}. Modalidade: ${
+                const calDescription = `Consulta agendada via ${publicBrandName(site?.clinicName) || CHAMADA_FISIO}. Modalidade: ${
                   selectedModality === "ONLINE" ? "Online (Vídeo)" : "Presencial"
                 }.`;
                 const gcalUrl = buildGoogleCalendarUrl({
@@ -1915,7 +1916,7 @@ export default function BookingPage() {
     <BookingPageTransition>
       <Suspense
         fallback={
-          <div className="min-h-screen flex items-center justify-center bg-[var(--public-page-bg)] text-slate-500 text-xs">
+          <div className="min-h-screen flex items-center justify-center public-floral-background text-slate-500 text-xs">
             Carregando agendamento...
           </div>
         }

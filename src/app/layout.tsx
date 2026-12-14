@@ -1,10 +1,10 @@
-import { resolveHeroBackgroundColor } from "@/lib/hero-background";
 import type { Metadata } from "next";
 import Script from "next/script";
 import { Plus_Jakarta_Sans, Inter, Playfair_Display, Manrope } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { FeedbackProvider } from "@/components/ui/feedback-provider";
 import { prisma } from "@/lib/prisma";
+import { CHAMADA_FISIO, MARIANA_LOGO, MARIANA_PALETTE, publicBrandName } from "@/lib/mariana-brand";
 import { calculateContrastRatio, resolveAccessibleButtonBg } from "@/lib/theme-presets";
 import "./globals.css";
 
@@ -19,7 +19,7 @@ const sansFont = Inter({
   subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "900"],
 });
 
 const playfairFont = Playfair_Display({
@@ -42,13 +42,13 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   try {
     const site = await prisma.siteSettings.findUnique({ where: { id: "default" } });
-    const clinicName = site?.clinicName?.trim();
+    const clinicName = publicBrandName(site?.clinicName);
     return {
-      title: clinicName && clinicName !== "PSI" ? `${clinicName} — Chamada Fisio` : "Chamada Fisio — Gestão de Consultórios",
+      title: clinicName && clinicName !== CHAMADA_FISIO ? `${clinicName} — ${CHAMADA_FISIO}` : "Chamada Fisio — Gestão de Consultórios",
       description:
         "Sistema completo e seguro para gestão de consultórios, agendamentos, prontuários eletrônicos e teleconsultas.",
       robots: { index: false, follow: true },
-      icons: site?.faviconUrl ? [{ rel: "icon", url: site.faviconUrl }] : undefined,
+      icons: { icon: site?.faviconUrl || MARIANA_LOGO },
     };
   } catch {
     return {
@@ -56,6 +56,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description:
         "Sistema completo e seguro para gestão de consultórios, agendamentos, prontuários eletrônicos e teleconsultas.",
       robots: { index: false, follow: true },
+      icons: { icon: MARIANA_LOGO },
     };
   }
 }
@@ -72,14 +73,23 @@ export default async function RootLayout({
     // Fail gracefully if DB connection is unavailable during build
   }
 
-  const primary = site?.primaryColor || site?.buttonColor || "#16A34A";
-  const buttonBg = site?.buttonColor || primary;
+  // Reconhece a paleta integral gravada pelo setup herdado sem descartar uma paleta personalizada.
+  const inheritedPalette =
+    site?.primaryColor?.toLowerCase() === "#0d9488" &&
+    site.buttonColor?.toLowerCase() === "#0d9488" &&
+    site.secondaryColor?.toLowerCase() === "#0f766e" &&
+    site.accentColor?.toLowerCase() === "#f59e0b" &&
+    site.backgroundColor?.toLowerCase() === "#f8fafc" &&
+    site.textColor?.toLowerCase() === "#0f172a";
+  const palette = inheritedPalette ? MARIANA_PALETTE : site;
+  const primary = palette?.primaryColor || palette?.buttonColor || MARIANA_PALETTE.primaryColor;
+  const buttonBg = palette?.buttonColor || primary;
   const accessibleButtonBg = resolveAccessibleButtonBg(buttonBg, 4.6);
   const accessiblePrimaryText = resolveAccessibleButtonBg(primary, 5.2);
-  const secondary = site?.secondaryColor || "#DCFCE7";
-  const accent = site?.accentColor || "#86EFAC";
-  const bgColor = site?.backgroundColor || "#FDFCFB";
-  const textColor = site?.textColor || "#171717";
+  const secondary = palette?.secondaryColor || MARIANA_PALETTE.secondaryColor;
+  const accent = palette?.accentColor || MARIANA_PALETTE.accentColor;
+  const bgColor = palette?.backgroundColor || MARIANA_PALETTE.backgroundColor;
+  const textColor = palette?.textColor || MARIANA_PALETTE.textColor;
 
   // Cálculo automático de contraste acessível (WCAG AA >= 4.5:1)
   const primaryForeground = calculateContrastRatio("#ffffff", primary) >= 4.5 ? "#ffffff" : "#111111";
@@ -104,7 +114,6 @@ export default async function RootLayout({
       --button-ghost-fg: ${accessibleButtonBg};
       --ring: ${primary};
       --theme-bg: ${bgColor};
-      --public-page-bg: ${resolveHeroBackgroundColor(site)};
       --theme-text: ${textColor};
       --color-primary: ${primary};
       --color-primary-hover: ${accessibleButtonBg};
@@ -157,7 +166,6 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        {site?.faviconUrl && <link rel="icon" href={site.faviconUrl} />}
         <style id="psi-theme-vars" dangerouslySetInnerHTML={{ __html: dynamicCss }} />
         <script
           id="psi-hero-anim-prep"

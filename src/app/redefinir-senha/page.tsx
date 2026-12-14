@@ -2,6 +2,8 @@
 
 import React, { useState, Suspense } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import { CHAMADA_FISIO, MARIANA_HEADER_LOGO } from "@/lib/mariana-brand";
 import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -72,9 +74,12 @@ function ResetPasswordForm() {
   };
 
   return (
-    <main data-theme="light" className="public-flow-root grid min-h-screen place-items-center bg-[var(--public-page-bg)] py-12">
+    <main data-theme="light" className="public-flow-root grid min-h-screen place-items-center public-floral-background py-12">
       <PublicFlowMotion />
       <div data-flow-reveal className="w-[90%] max-w-md">
+        <Link href="/" aria-label="Voltar ao início" className="mx-auto mb-5 flex w-fit rounded-lg focus-visible:outline-2 focus-visible:outline-[var(--primary)]">
+          <Image src={MARIANA_HEADER_LOGO} alt={CHAMADA_FISIO} width={200} height={25} />
+        </Link>
         <Card className="rounded-3xl border border-[var(--public-accent-border)]/55 bg-white shadow-sm">
           <CardHeader className="space-y-2 text-center">
             <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-[var(--public-accent-tint)] text-[var(--primary-text,var(--primary))]">
@@ -179,7 +184,7 @@ export default function ResetPasswordPage() {
   return (
     <Suspense
       fallback={
-        <div data-theme="light" className="grid min-h-screen place-items-center bg-[var(--public-page-bg)]">
+        <div data-theme="light" className="grid min-h-screen place-items-center public-floral-background">
           <div className="text-sm text-slate-600">Carregando...</div>
         </div>
       }

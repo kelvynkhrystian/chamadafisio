@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 
 export interface MiniSitePreloaderProps {
   /** Nome do profissional exibido no centro da tela */
   brandLabel?: string;
+  /** Logo decorativa exibida atrás do nome durante o carregamento */
+  brandLogoUrl?: string;
   /** Duração total da fase de carregamento antes da transição (padrão: 2000ms) */
   durationMs?: number;
   /** Teto máximo de espera por mídia/fontes para nunca travar o acesso (padrão: 3200ms) */
@@ -96,11 +98,16 @@ function waitForHeroAssets(timeoutMs: number): Promise<void> {
 
 export function MiniSitePreloader({
   brandLabel,
+  brandLogoUrl,
   durationMs = 2000,
   maxWaitMs = 3200,
 }: MiniSitePreloaderProps) {
   const [phase, setPhase] = useState<PreloaderPhase>("loading");
   const [progress, setProgress] = useState(0);
+  const [loadedLogoUrl, setLoadedLogoUrl] = useState<string>();
+  const checkLogoLoaded = useCallback((image: HTMLImageElement | null) => {
+    if (image?.complete && image.naturalWidth > 0) setLoadedLogoUrl(brandLogoUrl);
+  }, [brandLogoUrl]);
 
   const [firstName, ...remainingNames] = brandLabel?.trim().normalize().split(/\s+/) ?? [];
   const firstLine = Array.from(firstName ?? "");
@@ -109,6 +116,7 @@ export function MiniSitePreloader({
   const letterIntervalMs = Math.min(145, 2400 / Math.max(1, letterCount));
   const linePauseMs = secondLine.length ? NAME_LINE_PAUSE_MS : 0;
   const nameReadyMs = NAME_START_MS + (letterCount - 1) * letterIntervalMs + linePauseMs + NAME_STROKE_MS + NAME_SETTLE_MS;
+  const holdBeforeFadeMs = Math.max(400, durationMs - CONTENT_FADE_MS, nameReadyMs);
 
 
   useEffect(() => {
@@ -178,7 +186,6 @@ export function MiniSitePreloader({
       };
     }
 
-    const holdBeforeFadeMs = Math.max(400, durationMs - CONTENT_FADE_MS, nameReadyMs);
     const startTime = performance.now();
 
     // Atualiza a contagem até que o carregamento possa ser concluído.
@@ -255,7 +262,7 @@ export function MiniSitePreloader({
       if (doneTimer) window.clearTimeout(doneTimer);
       unlockScroll();
     };
-  }, [durationMs, maxWaitMs, nameReadyMs]);
+  }, [holdBeforeFadeMs, maxWaitMs]);
 
   useEffect(() => {
     if (phase === "done") document.documentElement.removeAttribute("data-home-preload");
@@ -281,7 +288,10 @@ export function MiniSitePreloader({
         aria-hidden={isOpening}
         aria-label="Carregando site"
         className={`psi-preloader fixed inset-0 z-[9999] grid place-items-center overflow-hidden select-none ${isOpening ? "pointer-events-none" : "pointer-events-auto"}`}
-        style={{ "--preloader-transition-time": `${PRELOADER_TRANSITION_MS}ms` } as React.CSSProperties}
+        style={{
+          "--preloader-hold-time": `${holdBeforeFadeMs}ms`,
+          "--preloader-transition-time": `${PRELOADER_TRANSITION_MS}ms`,
+        } as React.CSSProperties}
       >
         {isOpening && (
           <>
@@ -302,6 +312,18 @@ export function MiniSitePreloader({
               />
             ))}
           </>
+        )}
+
+        {brandLogoUrl && (
+          <img
+            ref={checkLogoLoaded}
+            src={brandLogoUrl}
+            alt=""
+            className="psi-preloader-logo psi-preloader-content"
+            data-logo-ready={loadedLogoUrl === brandLogoUrl}
+            onLoad={() => setLoadedLogoUrl(brandLogoUrl)}
+            aria-hidden="true"
+          />
         )}
 
         {firstName && (

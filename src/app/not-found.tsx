@@ -6,7 +6,7 @@ const actionClass = "public-action inline-flex min-h-11 items-center justify-cen
 
 export default function NotFound() {
   return (
-    <main data-theme="light" className="public-flow-root grid min-h-screen place-items-center bg-[var(--public-page-bg)] py-12 text-center text-slate-900">
+    <main data-theme="light" className="public-flow-root grid min-h-screen place-items-center public-floral-background py-12 text-center text-slate-900">
       <PublicFlowMotion />
       <div data-flow-reveal className="w-[90%] max-w-md rounded-3xl border border-[var(--public-accent-border)]/55 bg-white p-6 shadow-sm sm:p-9">
         <div className="mx-auto mb-5 grid size-14 place-items-center rounded-2xl bg-[var(--public-accent-tint)] text-[var(--primary-text,var(--primary))]">

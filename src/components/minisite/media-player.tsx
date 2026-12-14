@@ -2,6 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PRELOADER_COMPLETE_EVENT, PRELOADER_MEDIA_PLAY_EVENT } from "@/components/minisite/site-preloader";
+import { Stethoscope } from "@/components/ui/pulso-server-icons";
 
 export interface MediaPlayerProps {
   slot: "hero" | "hero_mobile" | "about";
@@ -629,7 +630,7 @@ export function MiniSiteMediaPlayer({
         previewMode ? (
           <div className="w-full h-full flex flex-col items-center justify-center p-5 text-center space-y-2 text-[#737373] dark:text-[#A6A6A6]">
             <div className="w-11 h-11 rounded-xl bg-[var(--primary)]/10 flex items-center justify-center text-[var(--primary)] text-xl font-serif">
-              Ψ
+              <Stethoscope className="size-6" aria-hidden="true" />
             </div>
             <span className="text-xs font-medium text-[#737373] dark:text-[#A6A6A6]">
               {slot === "hero_mobile"
@@ -640,7 +641,7 @@ export function MiniSiteMediaPlayer({
         ) : isPublicHero ? (
           <div className="w-full max-w-sm py-8 px-4 flex flex-col items-center justify-center text-center space-y-2 bg-[var(--hero-background-color,#FAF7F2)] lg:hidden">
             <div className="w-12 h-12 rounded-xl bg-[var(--primary)]/10 flex items-center justify-center text-[var(--primary)] text-2xl font-serif shadow-2xs">
-              Ψ
+              <Stethoscope className="size-6" aria-hidden="true" />
             </div>
             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Espaço Terapêutico
@@ -649,7 +650,7 @@ export function MiniSiteMediaPlayer({
         ) : (
           <div className="w-full h-full bg-gradient-to-tr from-[#EBE3D5] to-[#F5EFEB] flex flex-col items-center justify-center p-6 text-center">
             <div className="w-14 h-14 rounded-2xl bg-white/80 shadow-xs flex items-center justify-center text-[var(--primary)] mb-2">
-              <span className="text-2xl font-serif">Ψ</span>
+              <Stethoscope className="size-7" aria-hidden="true" />
             </div>
             <h3 className="font-serif italic font-bold text-xs sm:text-sm text-slate-800">
               Ambiente de Acolhimento

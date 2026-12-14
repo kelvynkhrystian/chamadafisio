@@ -160,7 +160,7 @@ test("7. MiniSite Público: Priorização de Nome de Exibição e Consumo Centra
   const content = fs.readFileSync(pagePath, "utf8");
 
   assert.ok(
-    content.includes("profile?.displayName || profile?.fullName"),
+    content.includes("profile?.displayName?.trim() || profile?.fullName?.trim()"),
     "Deve priorizar displayName com fallback para fullName"
   );
   assert.ok(content.includes("site?.clinicName"), "Deve consumir clinicName de siteSettings");

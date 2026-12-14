@@ -83,6 +83,15 @@
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.46);
 }
 
+.brandLogo {
+  width: 6.5rem;
+  height: auto;
+}
+
+.card[data-variant="orange"] .brandLogo {
+  filter: brightness(0) invert(1);
+}
+
 .card:nth-child(4n + 1),
 .card:nth-child(4n + 2) {
   --arc-angle: -2deg;

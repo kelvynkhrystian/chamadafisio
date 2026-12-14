@@ -4,12 +4,14 @@ import Link from "next/link";
 import Image from "next/image";
 import type { Metadata } from "next";
 import { DiferenciaisRail } from "./diferenciais-rail";
+import { MarianaHero } from "./mariana-hero";
 import atendimentosStyles from "./atendimentos.module.css";
 import diferenciaisStyles from "./diferenciais.module.css";
 import { prisma } from "@/lib/prisma";
 import { buildHomeSeo, getPublishedHomeSeo } from "@/lib/home-seo";
 import { getSession } from "@/lib/auth";
 import { formatBRL } from "@/lib/utils";
+import { MARIANA_ABOUT, MARIANA_LOGO, MARIANA_NAME, MARIANA_SUBTITLE, MARIANA_TITLE, publicBrandName } from "@/lib/mariana-brand";
 import { resolveHeroBackgroundColor } from "@/lib/hero-background";
 import { Card, CardContent } from "@/components/ui/card";
 import { MiniSiteMediaPlayer } from "@/components/minisite/media-player";
@@ -40,6 +42,7 @@ import {
   MapPin,
   Phone,
   Mail,
+  Instagram,
   ShieldCheck,
   ArrowRight,
   Heart,
@@ -72,7 +75,7 @@ const DEFAULT_COMO_FUNCIONA_HEADER_FALLBACK = {
   eyebrow: "PASSO A PASSO",
   title: "Como Funciona?",
   subtitle:
-    "Um processo simples, acolhedor e seguro, pensado para ajudar você a cuidar da sua saúde emocional com clareza e consistência.",
+    "Da avaliação inicial ao acompanhamento, veja como funciona o atendimento de fisioterapia.",
 } as const;
 
 const DEFAULT_COMO_FUNCIONA_FALLBACK_STEPS = [
@@ -90,7 +93,7 @@ const DEFAULT_COMO_FUNCIONA_FALLBACK_STEPS = [
     icon: "MessagesSquare",
     title: "Realize sua avaliação inicial",
     description:
-      "Primeira conversa para compreender suas necessidades, histórico e objetivos terapêuticos, em um espaço de escuta acolhedora.",
+      "Converse sobre seu histórico, suas queixas e seus objetivos na primeira avaliação.",
   },
   {
     id: "step-3",
@@ -104,7 +107,7 @@ const DEFAULT_COMO_FUNCIONA_FALLBACK_STEPS = [
 
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getPublishedHomeSeo();
-  if (!seo) return {};
+  if (!seo) return { title: `${MARIANA_NAME} | Fisioterapeuta`, description: MARIANA_SUBTITLE };
 
   return {
     title: seo.title,
@@ -139,7 +142,7 @@ export default async function HomePage() {
       }),
     ]);
   } catch (error: any) {
-    console.error("[PSI Server Diagnostic] Falha ao consultar banco de dados:", error?.message || error);
+    console.error("[Chamada Fisio] Falha ao consultar banco de dados:", error?.message || error);
     if (
       error?.name === "PrismaClientInitializationError" ||
       error?.code === "P1001" ||
@@ -171,18 +174,30 @@ export default async function HomePage() {
       }
     : null;
 
-  const clinicName = site?.clinicName && site.clinicName !== "PSI" ? site.clinicName : "Chamada PSI";
-  const professionalName = profile?.displayName || profile?.fullName || "Dra. Helena Martins";
-  const professionalTitle = profile?.title || "PSICÓLOGA CLÍNICA";
-  const crpCrm = profile?.crpCrm || "CRP 06/184920";
+  const configuredName = profile?.displayName?.trim() || profile?.fullName?.trim();
+  const publicProfessionalName = publicBrandName(configuredName);
+  const usesInheritedSetup = !publicProfessionalName;
+  const professionalName = publicProfessionalName || MARIANA_NAME;
+  const clinicName = publicBrandName(site?.clinicName) || professionalName;
+  const professionalTitle = usesInheritedSetup ? MARIANA_TITLE : profile?.title || MARIANA_TITLE;
+  const crpCrm = profile?.crpCrm?.trim();
+  const isMarianaSite = professionalName.toLocaleLowerCase("pt-BR") === MARIANA_NAME.toLocaleLowerCase("pt-BR");
+  const useMarianaHero =
+    isMarianaSite &&
+    !site?.heroMediaUrl && !site?.heroFramesJson &&
+    !site?.heroMobileMediaUrl && !site?.heroMobileFramesJson;
   const savedHeroSubtitle = site?.heroSubtitle?.trim();
-  const heroSubtitle = savedHeroSubtitle && savedHeroSubtitle !== "Subtítulo do Hero Original"
+  const inheritedHeroSubtitle = usesInheritedSetup &&
+    savedHeroSubtitle === "Agende sua sessão presencial ou online com praticidade, comodidade e sigilo profissional.";
+  const heroSubtitle = savedHeroSubtitle && !inheritedHeroSubtitle && savedHeroSubtitle !== "Subtítulo do Hero Original"
     ? savedHeroSubtitle
-    : "Acolhimento, escuta e cuidado para sua saúde emocional.";
+    : MARIANA_SUBTITLE;
+  const publicBio = profile?.bio?.trim();
+  const publicAbout = site?.aboutText?.trim();
   const aboutText =
-    profile?.bio ||
-    site?.aboutText ||
-    "Sou psicóloga clínica, com mais de 10 anos de experiência, dedicada ao cuidado da saúde mental, ao autoconhecimento e à promoção de uma vida com mais equilíbrio.";
+    (publicBio === "Atendimento clínico acolhedor, ético e baseado em evidências." && usesInheritedSetup ? null : publicBio) ||
+    (publicAbout === "Nosso consultório oferece um espaço acolhedor, seguro e confidencial para o cuidado da sua saúde emocional." && usesInheritedSetup ? null : publicAbout) ||
+    MARIANA_ABOUT;
 
   // Frames da Animação do MiniSite (Fase 3/5 & Suporte a Mídias Reais)
   let heroFrames: string[] = [];
@@ -196,7 +211,7 @@ export default async function HomePage() {
   let heroPosterUrl = site?.heroPosterUrl;
 
   // Fallback inteligente: se não configurado explicitamente ou sem frames, busca mídias em storage/minisite/top
-  if (heroFrames.length === 0 && (!site?.heroMediaUrl || site?.heroMediaType === "FRAME_ANIMATION")) {
+  if (!useMarianaHero && heroFrames.length === 0 && (!site?.heroMediaUrl || site?.heroMediaType === "FRAME_ANIMATION")) {
     const detectedHero = await detectExistingFrames("hero");
     if (detectedHero && detectedHero.frames.length > 0) {
       heroFrames = detectedHero.frames;
@@ -300,8 +315,14 @@ export default async function HomePage() {
     professionalName
   );
 
-  const instagramHandle = site?.instagram ? site.instagram.replace(/^@/, "") : null;
+  const instagramHandle = site?.instagram?.trim().match(/^(?:https:\/\/(?:www\.)?instagram\.com\/|@)?([a-z0-9._]+)\/?$/i)?.[1];
   const instagramUrl = instagramHandle ? `https://instagram.com/${instagramHandle}` : null;
+  const contactEmail = site?.email?.trim();
+  const contactLinks = [
+    { label: "WhatsApp", href: whatsappUrl, external: true, icon: <WhatsAppIcon className="size-5" variant="monochrome" /> },
+    { label: "Instagram", href: instagramUrl, external: true, icon: <Instagram className="size-5" aria-hidden="true" /> },
+    { label: "E-mail", href: contactEmail ? `mailto:${encodeURIComponent(contactEmail).replace("%40", "@")}` : null, external: false, icon: <Mail className="size-5" aria-hidden="true" /> },
+  ];
 
   // Localização do Consultório & Google Maps Seguro (Fase 4/5)
   const formattedAddress = formatFullAddress(site);
@@ -344,6 +365,7 @@ export default async function HomePage() {
   const content = (
     <div
       data-theme="light"
+      data-mariana-hero={useMarianaHero || undefined}
       className="minisite-root light min-h-screen flex flex-col bg-[var(--theme-bg,#FDFCFB)] text-slate-900 selection:bg-[var(--primary)] selection:text-white font-sans overflow-x-hidden"
     >
       {seo && (
@@ -359,12 +381,17 @@ export default async function HomePage() {
         </script>
       )}
       {/* ================= TELA DE CARREGAMENTO DO SITE ================= */}
-      <MiniSitePreloader brandLabel={professionalName} durationMs={2000} />
+      <MiniSitePreloader
+        brandLabel={professionalName}
+        brandLogoUrl={useMarianaHero ? MARIANA_LOGO : undefined}
+        durationMs={2000}
+      />
 
       {/* ================= TOP NAVIGATION (DESKTOP & MOBILE STICKY HEADER) ================= */}
       <MiniSiteHeader
         logoHorizontalUrl={site?.logoHorizontalUrl}
         logoUrl={site?.logoUrl}
+        logoFallbackStyle={isMarianaSite ? "display" : undefined}
         clinicName={clinicName}
         professionalName={professionalName}
         crpCrm={crpCrm}
@@ -378,6 +405,10 @@ export default async function HomePage() {
       />
 
       <main id="main-content" className="flex-1">
+      {useMarianaHero ? (
+        <MarianaHero subtitle={heroSubtitle} registration={crpCrm} whatsappUrl={whatsappUrl} />
+      ) : (
+      <>
       {/* ================= 1. HERO SECTION (Referência Visual) ================= */}
       <section
         id="inicio"
@@ -424,7 +455,7 @@ export default async function HomePage() {
 
         {/* Topo do Hero: No mobile (< md) o CRP fica dentro do menu aberto;
             no tablet (md..lg) acima da mídia; no desktop (lg+) alinhado à esquerda acima do nome */}
-        <div
+        {crpCrm && <div
           id="hero-badge-wrapper"
           className="hidden md:flex w-full max-w-3xl mx-auto px-4 sm:px-6 lg:max-w-none lg:mx-0 lg:pl-[7vw] xl:pl-[8vw] lg:pr-8 relative z-20 lg:z-10 order-1 flex-col items-center lg:items-start text-center lg:text-left pointer-events-none mb-2 md:mb-3 lg:mb-4"
         >
@@ -434,7 +465,7 @@ export default async function HomePage() {
           >
             {crpCrm}
           </div>
-        </div>
+        </div>}
 
         {/* MEDIA SLOT 1: Imagem/Vídeo/Frames Principal (Mobile: 100% largura em fluxo com degradê inferior suave; Desktop: background absoluto cobrindo a seção com fundo sólido) */}
         <div
@@ -688,6 +719,8 @@ export default async function HomePage() {
           <path d="M0,0 C300,90 900,-30 1200,60 L1200,120 L0,120 Z" />
         </svg>
       </div>
+      </>
+      )}
 
       {/* ================= 2. PRINCIPAIS DEMANDAS & ATENDIMENTOS ================= */}
       {sections.atendimentos.isVisible && (
@@ -709,7 +742,7 @@ export default async function HomePage() {
               )}
             </div>
 
-            {/* Cards de Demandas e Serviços Reais do PSI (2 colunas no desktop) */}
+            {/* Cards de atendimentos cadastrados (2 colunas no desktop) */}
             <div id="services-list" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-7 lg:px-2">
               {orderedServices.map((service, index) => {
                 const icons = [Brain, Heart, Compass, Sparkles, User];
@@ -747,7 +780,7 @@ export default async function HomePage() {
                       </h3>
                       <p className="text-xs font-semibold">{modalityLabel}</p>
                       <p data-reveal-part className="text-xs leading-relaxed [overflow-wrap:anywhere]">
-                        {service.description || "Atendimento psicológico clínico personalizado e humanizado."}
+                        {service.description || "Atendimento fisioterapêutico personalizado."}
                       </p>
                     </div>
                     <div className="col-span-2 flex items-center justify-between gap-2 border-t border-[var(--service-line)] pt-3 lg:col-span-1 lg:flex-col lg:items-end lg:border-s lg:border-t-0 lg:ps-4 lg:pt-0">
@@ -781,7 +814,7 @@ export default async function HomePage() {
       )}
 
       {/* ================= 3. SOBRE MIM (Referência Visual) ================= */}
-      <section id="sobre" className="py-16 px-4 bg-[#F8F5EE] border-y border-slate-200/60 scroll-mt-20">
+      <section id="sobre" className="py-16 px-4 public-floral-background border-y border-slate-200/60 scroll-mt-20">
         <div className="max-w-4xl mx-auto">
           <div className="p-6 sm:p-10 rounded-3xl bg-white border border-[#EFE9DF] shadow-xs flex flex-col md:flex-row items-center gap-8 lg:gap-10">
             {/* MEDIA SLOT 2: Ambiente do Consultório / Segundo Retrato Independente */}
@@ -797,25 +830,36 @@ export default async function HomePage() {
                     : hasAboutMedia ? "max-h-[500px]" : "aspect-4/3"
                 }`}
               >
-                <MiniSiteMediaPlayer
-                  slot="about"
-                  mediaType={aboutMediaType}
-                  mediaUrl={aboutMediaUrl}
-                  posterUrl={aboutPosterUrl}
-                  frames={aboutFrames}
-                  fps={site?.aboutFps ?? 24}
-                  playbackSpeed={site?.aboutPlaybackSpeed ?? 1}
-                  loop={site?.aboutLoop ?? true}
-                  autoplay={site?.aboutAutoplay ?? true}
-                  waitForPreloader
-                  playbackMode={site?.aboutPlaybackMode || "AUTOMATIC"}
-                  playbackDirection={site?.aboutPlaybackDirection || "FORWARD"}
-                  positioning={site?.aboutPositioning || "center"}
-                  intrinsicWidth={aboutDimensions?.width}
-                  intrinsicHeight={aboutDimensions?.height}
-                  altText="Consultório e Espaço Terapêutico"
-                  className={hasAboutPhoto ? "h-full" : undefined}
-                />
+                {isMarianaSite && !hasAboutMedia ? (
+                  <Image
+                    src={MARIANA_LOGO}
+                    alt={`Logo de ${MARIANA_NAME}`}
+                    width={1292}
+                    height={1217}
+                    sizes="(min-width: 768px) 210px, 55vw"
+                    className="h-auto w-[62%] object-contain"
+                  />
+                ) : (
+                  <MiniSiteMediaPlayer
+                    slot="about"
+                    mediaType={aboutMediaType}
+                    mediaUrl={aboutMediaUrl}
+                    posterUrl={aboutPosterUrl}
+                    frames={aboutFrames}
+                    fps={site?.aboutFps ?? 24}
+                    playbackSpeed={site?.aboutPlaybackSpeed ?? 1}
+                    loop={site?.aboutLoop ?? true}
+                    autoplay={site?.aboutAutoplay ?? true}
+                    waitForPreloader
+                    playbackMode={site?.aboutPlaybackMode || "AUTOMATIC"}
+                    playbackDirection={site?.aboutPlaybackDirection || "FORWARD"}
+                    positioning={site?.aboutPositioning || "center"}
+                    intrinsicWidth={aboutDimensions?.width}
+                    intrinsicHeight={aboutDimensions?.height}
+                    altText="Consultório e Espaço Terapêutico"
+                    className={hasAboutPhoto ? "h-full" : undefined}
+                  />
+                )}
               </div>
             </div>
 
@@ -844,6 +888,38 @@ export default async function HomePage() {
                   </span>
                 </Link>
               </div>
+              <ul aria-label="Canais de contato" data-reveal-part className="flex flex-wrap gap-2">
+                {contactLinks.map(({ label, href, external, icon }) => {
+                  const iconClassName = "inline-flex size-11 items-center justify-center rounded-full border border-[var(--primary)]/25 bg-[var(--public-accent-soft)] text-[var(--primary-text,var(--primary))]";
+
+                  return (
+                    <li key={label}>
+                      {href ? (
+                        <a
+                          href={href}
+                          target={external ? "_blank" : undefined}
+                          rel={external ? "noopener noreferrer" : undefined}
+                          aria-label={label}
+                          title={label}
+                          className={`${iconClassName} transition-colors hover:bg-[var(--public-accent-tint)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]`}
+                        >
+                          {icon}
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          aria-label={`${label} indisponível`}
+                          title={`${label} ainda não configurado`}
+                          className={`${iconClassName} opacity-65`}
+                        >
+                          {icon}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           </div>
         </div>
@@ -889,12 +965,22 @@ export default async function HomePage() {
                       </div>
                     ) : (
                       <div className="flex min-h-24 grow items-center justify-center px-5 py-4" aria-hidden="true">
-                        <ThemeIcon
-                          iconName={item.icon}
-                          customIconUrl={item.customIconUrl}
-                          className="size-8"
-                          alt=""
-                        />
+                        {isMarianaSite && !item.customIconUrl ? (
+                          <Image
+                            src={MARIANA_LOGO}
+                            alt=""
+                            width={104}
+                            height={98}
+                            className={diferenciaisStyles.brandLogo}
+                          />
+                        ) : (
+                          <ThemeIcon
+                            iconName={item.icon}
+                            customIconUrl={item.customIconUrl}
+                            className="size-8"
+                            alt=""
+                          />
+                        )}
                       </div>
                     )}
                     {item.description && (
@@ -915,7 +1001,7 @@ export default async function HomePage() {
 
       {/* ================= 5. COMO FUNCIONA (Referência Visual) ================= */}
       {sections.comoFunciona.isVisible && (
-        <section id="como-funciona" className="py-16 px-4 bg-[#F8F5EE] scroll-mt-20">
+        <section id="como-funciona" className="py-16 px-4 public-floral-background scroll-mt-20">
           <div className="max-w-6xl mx-auto">
             <div
               id="como-funciona-card"
@@ -1042,7 +1128,7 @@ export default async function HomePage() {
 
       {/* ================= 7. LOCALIZAÇÃO DO CONSULTÓRIO (Fase 4/5: Opcional e Configurável) ================= */}
       {shouldShowLocation && (
-        <section id="localizacao" className="py-16 sm:py-20 px-4 bg-[#F8F5EE] border-t border-slate-200/60 scroll-mt-20">
+        <section id="localizacao" className="py-16 sm:py-20 px-4 public-floral-background border-t border-slate-200/60 scroll-mt-20">
           <div className="max-w-4xl mx-auto space-y-8">
             <div id="localizacao-header" className="text-center space-y-2">
               {sections.localizacao.eyebrow && (
@@ -1237,14 +1323,14 @@ export default async function HomePage() {
       </main>
 
       {/* ================= 9. FOOTER ================= */}
-      <footer id="contato" className="border-t border-[#EFE9DF] bg-[#F8F5EE] pt-14 pb-44 sm:py-14 px-4 text-xs text-slate-600">
+      <footer id="contato" className="border-t border-[#EFE9DF] public-floral-background pt-14 pb-44 sm:py-14 px-4 text-xs text-slate-600">
         <div className="max-w-4xl mx-auto space-y-8">
           {/* Dados do Consultório e Ética */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-5 text-center sm:text-left text-slate-600">
             <div className="space-y-1">
               <p data-reveal-title className="font-heading font-bold text-slate-800 text-sm">{clinicName}</p>
               <p className="text-xs text-slate-600">
-                {professionalName} • {crpCrm}
+                {professionalName}{crpCrm && ` • ${crpCrm}`}
               </p>
               {sections.rodape.showDescription && sections.rodape.description.trim() && (
                 <p className="text-xs text-slate-600 max-w-md leading-relaxed">
@@ -1319,7 +1405,7 @@ export default async function HomePage() {
       <CookieBanner />
 
       {/* ================= CONTROLADOR DE ANIMAÇÃO GSAP (SITE) ================= */}
-      <MiniSiteMotionController />
+      <MiniSiteMotionController legacyHeroEntrance={!useMarianaHero} />
     </div>
   );
 

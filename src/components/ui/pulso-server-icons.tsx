@@ -22,6 +22,7 @@ export {
   HeartHandshake,
   Home,
   Info,
+  Instagram,
   Lock,
   Mail,
   MapPin,

@@ -1,0 +1,291 @@
+.hero {
+  padding: calc(4.5rem + env(safe-area-inset-top, 0px)) 1rem 2.75rem;
+  color: #292f25;
+  scroll-margin-top: 4rem;
+}
+
+.layout {
+  display: grid;
+  align-items: center;
+  width: min(100%, 78rem);
+  margin-inline: auto;
+}
+
+.visual {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 28rem);
+  aspect-ratio: 1.17;
+}
+
+.visual::after {
+  position: absolute;
+  z-index: 2;
+  inset: auto 7% 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #7b8c68 28% 72%, transparent);
+  content: "";
+}
+
+.logo {
+  --logo-opacity: 0.78;
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 86%;
+  height: 96%;
+  translate: -50% -50%;
+  object-fit: contain;
+  opacity: var(--logo-opacity);
+}
+
+.portrait {
+  --portrait-x: -50%;
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 83%;
+  height: auto;
+  translate: var(--portrait-x) 0;
+}
+
+.content {
+  max-width: 38rem;
+  margin: 1.25rem auto 0;
+  text-align: center;
+}
+
+.registration {
+  display: inline-block;
+  margin-bottom: 0.7rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 2rem;
+  color: #fff;
+  background: #526749;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.name {
+  color: #49613c;
+  font-size: clamp(1.89rem, 9.36vw, 4.275rem);
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.profession {
+  margin-top: 0;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 0.96rem;
+  font-weight: 900;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+}
+
+.subtitle {
+  margin-top: 0.8rem;
+  color: #526349;
+  font-size: clamp(0.88rem, 3.6vw, 1.17rem);
+  font-weight: 700;
+}
+
+.actions {
+  display: grid;
+  justify-items: center;
+  gap: 0.55rem;
+  margin-top: 1.25rem;
+}
+
+.booking,
+.whatsapp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 3rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.9rem;
+  color: #fff;
+  font-family: var(--font-heading), sans-serif;
+  font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1.2;
+  transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.booking {
+  width: min(100%, 20.5rem);
+  min-height: 3.45rem;
+  background: var(--button-bg, #617653);
+  text-transform: uppercase;
+}
+
+.whatsapp {
+  width: min(100%, 16.5rem);
+  background: #464943;
+}
+
+.booking:hover {
+  background: #465d3b;
+  box-shadow: 0 4px 12px #34482a24;
+}
+
+a.whatsapp:hover {
+  background: #31342e;
+}
+
+.whatsapp:disabled {
+  cursor: not-allowed;
+}
+
+.actions :is(a, button):focus-visible {
+  outline: 2px solid #49613c;
+  outline-offset: 3px;
+}
+
+.actionIcon {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex-shrink: 0;
+}
+
+.benefits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 27rem);
+  margin: 1.75rem auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+.benefits li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding-inline: 0.25rem;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.benefits li + li {
+  border-inline-start: 1px solid #64785340;
+}
+
+.benefits img {
+  width: clamp(2.7rem, 12vw, 4rem);
+  height: auto;
+  margin-bottom: 0.3rem;
+}
+
+.benefits strong {
+  color: #4c623f;
+  font-size: clamp(0.67rem, 2.65vw, 0.9rem);
+  line-height: 1.25;
+}
+
+.benefits li > span {
+  margin-top: 0.15rem;
+  font-size: clamp(0.55rem, 2.2vw, 0.68rem);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+@media (min-width: 65rem) {
+  .hero {
+    padding: 6.5rem 2.5rem 3rem;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 2rem;
+    min-height: min(35rem, 75svh);
+  }
+
+  .visual {
+    grid-column: 2;
+    width: min(100%, 38rem);
+    aspect-ratio: 1.36;
+    overflow: clip;
+  }
+
+  .logo {
+    --logo-opacity: 1;
+    left: 0;
+    width: 51%;
+    translate: 0 -50%;
+  }
+
+  .portrait {
+    --portrait-x: 0%;
+    left: 43%;
+    width: 73%;
+  }
+
+  .content {
+    grid-area: 1 / 1;
+    justify-self: center;
+    width: 100%;
+    max-width: 31rem;
+    margin-top: 0;
+  }
+
+  .intro {
+    max-width: 31rem;
+    margin-inline: auto;
+    text-align: left;
+  }
+
+  .name {
+    font-size: clamp(4.2rem, 6vw, 5.75rem);
+  }
+
+  .nameLastLine {
+    display: block;
+  }
+
+  .profession {
+    margin-top: 0.7rem;
+  }
+
+  .actions {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: 0.75rem;
+    max-width: 31rem;
+    margin-inline: auto;
+  }
+
+  .booking,
+  .whatsapp {
+    width: 100%;
+    min-height: 3.45rem;
+    padding-inline: 0.65rem;
+  }
+
+  .benefits {
+    margin-inline: 0 auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .logo {
+    animation: logo-in 1100ms cubic-bezier(.2, .65, .25, 1) both;
+  }
+
+  .portrait {
+    animation: portrait-in 850ms 80ms cubic-bezier(.2, .65, .25, 1) both;
+  }
+
+  .logo,
+  .portrait {
+    animation-play-state: var(--minisite-intro-state, running);
+  }
+}
+
+@keyframes logo-in {
+  from { opacity: 0; rotate: 0turn; }
+  to { opacity: var(--logo-opacity); rotate: 1turn; }
+}
+
+@keyframes portrait-in {
+  from { opacity: 0; translate: var(--portrait-x) 3rem; clip-path: inset(100% 0 0); }
+  to { opacity: 1; translate: var(--portrait-x) 0; clip-path: inset(0); }
+}

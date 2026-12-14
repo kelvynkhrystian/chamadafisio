@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { CookieBanner } from "@/components/cookie-consent/cookie-banner";
 import { CookiePreferencesTrigger } from "@/components/cookie-consent/cookie-preferences-trigger";
+import { CHAMADA_FISIO, publicBrandName } from "@/lib/mariana-brand";
 import {
   DEFAULT_SITE_SECTIONS_CONFIG,
   DEVELOPER_ATTRIBUTION,
@@ -36,9 +37,8 @@ export function SiteFooter({
     Array.isArray(publishedLegalPageIds) ? publishedLegalPageIds : DEFAULT_PUBLISHED_LEGAL_IDS
   );
 
-  const resolvedClinicName =
-    clinicName && clinicName !== "PSI" ? clinicName : "Chamada PSI";
-  const resolvedProfessionalName = professionalName || "";
+  const resolvedClinicName = publicBrandName(clinicName) || CHAMADA_FISIO;
+  const resolvedProfessionalName = publicBrandName(professionalName) || "";
   const resolvedCrpCrm = crpCrm || "";
 
   const hasFooterPrivacyLink = publishedSet.has("privacy") && rodape.showPrivacyLink;
@@ -54,7 +54,7 @@ export function SiteFooter({
     <>
       <footer
         id="contato"
-        className={`border-t border-[#EFE9DF] bg-[#F8F5EE] ${
+        className={`border-t border-[#EFE9DF] public-floral-background ${
           extraMobileBottomPadding ? "pt-12 pb-28 sm:py-14" : "py-12 sm:py-14"
         } px-4 text-xs text-slate-600 relative z-10`}
       >

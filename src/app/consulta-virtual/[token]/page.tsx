@@ -3,6 +3,7 @@
 import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { formatTime, formatDate } from "@/lib/utils";
+import { CHAMADA_FISIO, MARIANA_HEADER_LOGO, publicBrandName } from "@/lib/mariana-brand";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +13,6 @@ import {
   Video,
   Clock,
   ShieldCheck,
-  Stethoscope,
   AlertTriangle,
   ArrowLeft,
   UserCheck,
@@ -137,26 +137,15 @@ export default function VirtualConsultationPage({
 
   const { appointment } = meeting;
   const backHref = meeting.currentUserRole === "ADMIN" ? "/admin/agenda" : "/paciente";
-  const clinicLogo = meeting.branding?.logoUrl || null;
-  const clinicName = meeting.branding?.clinicName || appointment.professionalName || "Chamada PSI";
+  const clinicLogo = meeting.branding?.logoUrl || MARIANA_HEADER_LOGO;
+  const clinicName = publicBrandName(meeting.branding?.clinicName) || publicBrandName(appointment.professionalName) || CHAMADA_FISIO;
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#F8F8F8] dark:bg-[#0C0C0C] text-[#171717] dark:text-[#F5F5F5]">
       {/* Header */}
       <header className="border-b border-[#E5E5E5] dark:border-[#2C2C2C] bg-white/90 dark:bg-[#141414]/95 backdrop-blur-md px-3.5 sm:px-6 py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          {clinicLogo ? (
-            <img
-              src={clinicLogo}
-              alt={clinicName}
-              className="h-8 sm:h-9 max-w-[180px] sm:max-w-[220px] object-contain"
-            />
-          ) : (
-            <div className="flex items-center gap-2 font-bold text-[var(--primary)] min-w-0">
-              <Stethoscope className="h-5 w-5 shrink-0" />
-              <span className="text-sm truncate">{clinicName}</span>
-            </div>
-          )}
+          <img src={clinicLogo} alt={clinicName} className="h-8 sm:h-9 max-w-[180px] sm:max-w-[220px] object-contain" />
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -188,7 +177,7 @@ export default function VirtualConsultationPage({
                 src={`https://${meeting.domain}/${meeting.roomName}#config.prejoinPageEnabled=false&config.startWithAudioMuted=false`}
                 allow="camera; microphone; fullscreen; display-capture; autoplay"
                 className="w-full flex-1 border-0"
-                title="Sessão de Teleconsulta PSI"
+                title="Sessão de Teleconsulta Chamada Fisio"
               />
               <div className="p-3 bg-[#141414] text-white text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-[#2C2C2C]">
                 <span className="truncate">Sessão em andamento com {appointment.professionalName}</span>
@@ -308,7 +297,7 @@ export default function VirtualConsultationPage({
               </div>
 
               <Alert variant="info" title="Privacidade e Criptografia">
-                Sua consulta é realizada em ambiente seguro e confidencial com áudio e vídeo criptografados, sem gravação no servidor do PSI.
+                Sua consulta é realizada em ambiente seguro e confidencial com áudio e vídeo criptografados, sem gravação no servidor do Chamada Fisio.
               </Alert>
 
               {meeting.provider === "GOOGLE_MEET" ? (
@@ -371,7 +360,7 @@ export default function VirtualConsultationPage({
       </main>
 
       <footer className="border-t border-[#E5E5E5] dark:border-[#333333] py-4 text-center text-[11px] text-[#737373] dark:text-[#A6A6A6]">
-        Ambiente de Teleconsulta Integrado PSI • Total sigilo e criptografia ponta a ponta
+        Ambiente de Teleconsulta Chamada Fisio • Total sigilo e criptografia ponta a ponta
       </footer>
     </div>
   );

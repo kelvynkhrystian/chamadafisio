@@ -125,6 +125,7 @@ Os **metadados** dos anexos (nome original, tamanho em bytes, tipo MIME, data) f
 
 ### 15. Onde ficam as configurações de aparência?
 Na tabela **`SiteSettings`** (modelo Prisma `SiteSettings`, linha fixa `id = "default"`).
+- O primeiro acesso grava a identidade Chamada Fisio e a paleta verde-oliva no site, junto com o perfil inicial de Mariana de Oliveira em `ProfessionalProfile`. A leitura pública reconhece os valores genéricos herdados e exibe a marca atual preservando os registros existentes.
 - Guarda os caminhos do logotipo padrão (`logoUrl`), logotipo horizontal (`logoHorizontalUrl`), favicon (`faviconUrl`) e os códigos HEX da paleta de cores:
   - `primaryColor` (cor primária)
   - `secondaryColor` (cor secundária)

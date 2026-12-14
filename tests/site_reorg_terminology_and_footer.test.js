@@ -113,7 +113,7 @@ test("3. SiteSectionsConfig: parsing seguro, esquema Zod e atribuição fixa Kel
     parseSiteSectionsConfig,
   } = require("../src/lib/site-sections.ts");
 
-  assert.strictEqual(DEVELOPER_ATTRIBUTION.prefix, "Software Chamada PSI — Desenvolvido por");
+  assert.strictEqual(DEVELOPER_ATTRIBUTION.prefix, "Software Chamada Fisio — Desenvolvido por");
   assert.strictEqual(DEVELOPER_ATTRIBUTION.brandName, "KelvynK");
   assert.strictEqual(DEVELOPER_ATTRIBUTION.url, "https://kelvynk.com.br");
 

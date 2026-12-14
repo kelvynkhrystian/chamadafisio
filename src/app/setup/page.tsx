@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
-import { KagendaLogo } from "@/components/ui/kagenda-logo";
+import Image from "next/image";
+import { CHAMADA_FISIO, MARIANA_LOGO } from "@/lib/mariana-brand";
 import {
   ShieldCheck,
   KeyRound,
@@ -89,7 +90,7 @@ export default function InitialSetupPage() {
     <main className="min-h-screen bg-[#0D0D0D] text-[#F5F5F5] flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center space-y-2">
-          <KagendaLogo size={40} />
+          <Image src={MARIANA_LOGO} alt={CHAMADA_FISIO} width={64} height={60} />
           <p className="text-xs text-[#A0A0A0]">
             Instalação Dedicada • Configuração Inicial do Consultório
           </p>

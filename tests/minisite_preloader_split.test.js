@@ -60,7 +60,7 @@ test("2. Integração na home (/), coordenação com Hero e travamento de vídeo
     "page.tsx deve importar MiniSitePreloader"
   );
   assert.ok(
-    pageSrc.includes("<MiniSitePreloader brandLabel={professionalName} durationMs={2000} />"),
+    /<MiniSitePreloader\s+brandLabel=\{professionalName\}\s+brandLogoUrl=\{useMarianaHero \? MARIANA_LOGO : undefined\}\s+durationMs=\{2000\}\s+\/>/.test(pageSrc),
     "page.tsx deve passar professionalName e 2000ms ao MiniSitePreloader"
   );
 

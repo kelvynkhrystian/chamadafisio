@@ -9,7 +9,8 @@ test("1. Mobile Header: Logo ampliada em 1.5x com proporção preservada e hambu
 
   const mobileBlock = src.split('id="hero-header-mobile"')[1].split("CABEÇALHO DESKTOP")[0];
   assert.ok(mobileBlock.includes("h-[21px] sm:h-6 w-auto max-w-[128px] sm:max-w-[158px] object-contain"));
-  assert.ok(mobileBlock.includes("h-[21px] sm:h-6 w-auto max-w-[98px] object-contain rounded-sm"));
+  assert.ok(mobileBlock.includes("w-auto max-w-[98px] object-contain rounded-sm"));
+  assert.ok(mobileBlock.includes('useDisplayFallback ? "h-8" : "h-[21px] sm:h-6"'));
   assert.ok(mobileBlock.includes("min-h-[44px] min-w-[44px] flex items-center"));
   assert.ok(mobileBlock.includes("w-11 h-11") && mobileBlock.includes("h-7 w-7"), "Hamburguer mobile deve ter ícone 28px (-30% de 40px) em botão acessível 44x44px");
   assert.equal(mobileBlock.includes("scale("), false, "Não deve escalar por CSS transform");
@@ -57,7 +58,7 @@ test("3. CRP no menu móvel, na abertura desktop e no rodapé", () => {
   const registrationIndex = drawer.indexOf('id="mobile-navigation-crp"');
   assert.ok(logoutIndex >= 0 && registrationIndex > logoutIndex);
   assert.ok(drawer.slice(registrationIndex).includes('${professionalName.trim()} - ${crpCrm}'));
-  assert.match(src.split('<footer id="contato"')[1], /\{professionalName\} • \{crpCrm\}/);
+  assert.match(src.split('<footer id="contato"')[1], /\{professionalName\}\{crpCrm && ` • \$\{crpCrm\}`\}/);
 
   // Top padding mobile mantém o vídeo abaixo do cabeçalho.
   assert.ok(

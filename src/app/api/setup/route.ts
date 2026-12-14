@@ -5,6 +5,7 @@ import { AUTH_COOKIE_NAME, AUTH_SESSION_MAX_AGE, hashPassword, signToken } from 
 import { hasAdminSetupCode, verifyAdminSetupCode } from "@/lib/admin-setup-code";
 import { initializeDefaultGateways } from "@/lib/payments/registry";
 import { normalizeWhatsAppNumber } from "@/lib/phone-utils";
+import { CHAMADA_FISIO, MARIANA_ABOUT, MARIANA_NAME, MARIANA_PALETTE, MARIANA_SUBTITLE, MARIANA_TITLE } from "@/lib/mariana-brand";
 
 const setupSchema = z.object({
   setupCode: z.string().min(1, "Informe o código de instalação configurado na .env."),
@@ -80,12 +81,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const finalName = (name || "").trim() || "Profissional Titular";
+    const finalName = name || MARIANA_NAME;
     const finalCrpCrm = (crpCrm || "").trim();
     const normalizedPhone = phone?.trim()
       ? normalizeWhatsAppNumber(phone) || phone.trim()
       : "";
-    const finalClinicName = (clinicName || "").trim() || "Chamada PSI";
+    const finalClinicName = clinicName || CHAMADA_FISIO;
     const passwordHash = await hashPassword(password);
     const ipAddress = req.headers.get("x-forwarded-for") || "127.0.0.1";
 
@@ -113,15 +114,15 @@ export async function POST(req: NextRequest) {
           fullName: finalName,
           displayName: finalName,
           crpCrm: finalCrpCrm,
-          title: "Psicólogo(a) Clínico(a)",
+          title: MARIANA_TITLE,
         },
         create: {
           id: "default",
           fullName: finalName,
           displayName: finalName,
           crpCrm: finalCrpCrm,
-          title: "Psicólogo(a) Clínico(a)",
-          bio: "Atendimento clínico acolhedor, ético e baseado em evidências.",
+          title: MARIANA_TITLE,
+          bio: MARIANA_ABOUT,
         },
       });
 
@@ -135,12 +136,11 @@ export async function POST(req: NextRequest) {
         create: {
           id: "default",
           clinicName: finalClinicName,
-          tagline: "Cuidado humanizado e escuta qualificada para o seu bem-estar.",
-          heroTitle: "Sua jornada de acolhimento e cuidado começa aqui",
-          heroSubtitle:
-            "Agende sua sessão presencial ou online com praticidade, comodidade e sigilo profissional.",
-          aboutText:
-            "Nosso consultório oferece um espaço acolhedor, seguro e confidencial para o cuidado da sua saúde emocional.",
+          tagline: MARIANA_SUBTITLE,
+          heroTitle: finalName,
+          heroSubtitle: MARIANA_SUBTITLE,
+          aboutText: MARIANA_ABOUT,
+          ...MARIANA_PALETTE,
           phone: normalizedPhone,
           whatsappNumber: normalizedPhone,
         },

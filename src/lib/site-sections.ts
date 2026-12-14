@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const DEVELOPER_ATTRIBUTION = {
-  prefix: "Software Chamada PSI — Desenvolvido por",
+  prefix: "Software Chamada Fisio — Desenvolvido por",
   brandName: "KelvynK",
   url: "https://kelvynk.com.br",
 } as const;
@@ -148,13 +148,13 @@ export const DEFAULT_SITE_SECTIONS_CONFIG: SiteSectionsConfig = {
     isVisible: true,
     eyebrow: "Atendimentos",
     title: "Principais Demandas",
-    subtitle: "Acompanhamento psicológico para diferentes momentos e desafios da vida.",
+    subtitle: "Avaliação e acompanhamento fisioterapêutico de acordo com suas necessidades.",
     ctaLabel: "Agende aqui!",
   },
   sobre: {
     eyebrow: "Trajetória Profissional",
     title: "Sobre Mim",
-    ctaLabel: "Conheça minha história & agende uma sessão",
+    ctaLabel: "Agende uma consulta",
   },
   diferenciais: {
     isVisible: true,
@@ -204,7 +204,7 @@ export const DEFAULT_SITE_SECTIONS_CONFIG: SiteSectionsConfig = {
     eyebrow: "PASSO A PASSO",
     title: "Como Funciona?",
     subtitle:
-      "Um processo simples, acolhedor e seguro, pensado para ajudar você a cuidar da sua saúde emocional com clareza e consistência.",
+      "Da avaliação inicial ao acompanhamento, veja como funciona o atendimento de fisioterapia.",
     ctaLabel: "Iniciar Agendamento Online",
     steps: [
       {
@@ -221,7 +221,7 @@ export const DEFAULT_SITE_SECTIONS_CONFIG: SiteSectionsConfig = {
         icon: "MessagesSquare",
         title: "Realize sua avaliação inicial",
         description:
-          "Primeira conversa para compreender suas necessidades, histórico e objetivos terapêuticos, em um espaço de escuta acolhedora.",
+          "Converse sobre seu histórico, suas queixas e seus objetivos na primeira avaliação.",
       },
       {
         id: "step-3",
@@ -237,18 +237,7 @@ export const DEFAULT_SITE_SECTIONS_CONFIG: SiteSectionsConfig = {
     isVisible: true,
     eyebrow: "Depoimentos",
     title: "O que meus pacientes dizem",
-    items: [
-      {
-        id: "dep-1",
-        author: "Ana R.",
-        roleLabel: "Paciente em Acompanhamento",
-        quote:
-          "O processo terapêutico tem sido transformador. A escuta atenciosa e as orientações práticas me ajudaram a lidar com a ansiedade e a retomar a clareza nas decisões da minha vida.",
-        rating: 5,
-        consentConfirmed: true,
-        isVisible: true,
-      },
-    ],
+    items: [],
   },
   localizacao: {
     eyebrow: "Atendimento Presencial",
@@ -259,15 +248,15 @@ export const DEFAULT_SITE_SECTIONS_CONFIG: SiteSectionsConfig = {
     isVisible: true,
     heading: "Agende sua consulta agora",
     mobileHeading: "Agende sua consulta!",
-    subtitle: "Dê o primeiro passo para o seu bem-estar emocional.",
-    mobileSubtitle: "Bem-estar e independência emocional.",
+    subtitle: "Dê o primeiro passo para cuidar do seu movimento.",
+    mobileSubtitle: "Mais movimento, mais qualidade de vida!",
     ctaLabel: "Agendar agora sua consulta pelo app",
     mobileCtaLabel: "Agenda agora pelo app!",
   },
   rodape: {
     showDescription: true,
     description:
-      "Atendimento clínico respaldado pelos preceitos éticos do Conselho Federal de Psicologia.",
+      "Avaliação e acompanhamento fisioterapêutico.",
     copyrightText: "",
     showPrivacyLink: true,
     showTermsLink: true,

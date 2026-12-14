@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { useToast } from "@/components/ui/feedback-provider";
 import { BookingHeader } from "@/components/booking/booking-header";
+import { CHAMADA_FISIO, publicBrandName } from "@/lib/mariana-brand";
 import type { SiteSectionsConfig } from "@/lib/site-sections";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import {
@@ -257,7 +258,7 @@ function RecoverPasswordContent() {
   return (
     <div
       data-theme="light"
-      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--public-page-bg)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
+      className="public-flow-root min-h-screen flex flex-col justify-between public-floral-background text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
       <PublicFlowMotion />
       {/* 1. Cabeçalho Oficial Dedicado e Minimalista */}
@@ -313,7 +314,7 @@ function RecoverPasswordContent() {
 
               <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 space-y-3 text-xs">
                 <p className="font-bold text-sm text-slate-900">
-                  {contact?.clinicName || site?.clinicName || "Chamada PSI"}
+                  {publicBrandName(contact?.clinicName) || publicBrandName(site?.clinicName) || CHAMADA_FISIO}
                 </p>
 
                 {contact?.whatsappNumber && (
@@ -532,7 +533,7 @@ function RecoverPasswordContent() {
 
       {/* 3. Rodapé Oficial */}
       <footer className="text-center text-xs text-slate-400 py-6">
-        &copy; {new Date().getFullYear()} {site?.clinicName || "Chamada PSI"} &bull; Gestão Profissional de Consultórios
+        &copy; {new Date().getFullYear()} {publicBrandName(site?.clinicName) || CHAMADA_FISIO} &bull; Gestão Profissional de Consultórios
       </footer>
     </div>
   );
@@ -544,7 +545,7 @@ export default function RecoverPasswordPage() {
       fallback={
         <div
           data-theme="light"
-          className="min-h-screen flex items-center justify-center bg-[var(--public-page-bg)]"
+          className="min-h-screen flex items-center justify-center public-floral-background"
         >
           <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
         </div>

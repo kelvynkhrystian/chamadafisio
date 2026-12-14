@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { BookingHeader } from "@/components/booking/booking-header";
 import { SiteFooter } from "@/components/minisite/site-footer";
 import { PatientRegisterForm } from "@/components/auth/patient-register-form";
+import { CHAMADA_FISIO, publicBrandName } from "@/lib/mariana-brand";
 import { UserCheck } from "pulsoicon-react";
 
 export const dynamic = "force-dynamic";
@@ -86,14 +87,12 @@ function RegisterContent() {
   const loginHref = fromParam ? `/login?from=${fromParam}` : "/login";
 
   const brandName =
-    site?.clinicName && site.clinicName !== "PSI"
-      ? site.clinicName
-      : profile?.displayName || profile?.fullName || "Chamada PSI";
+    publicBrandName(site?.clinicName) || publicBrandName(profile?.displayName) || publicBrandName(profile?.fullName) || CHAMADA_FISIO;
 
   return (
     <div
       data-theme="light"
-      className="public-flow-root min-h-screen flex flex-col justify-between bg-[var(--public-page-bg)] text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
+      className="public-flow-root min-h-screen flex flex-col justify-between public-floral-background text-slate-900 selection:bg-[var(--primary)] selection:text-white relative overflow-x-hidden"
     >
       <PublicFlowMotion />
       {/* 1. Header Oficial Dedicado e Minimalista */}
@@ -101,7 +100,7 @@ function RegisterContent() {
         siteLayout
         logoHorizontalUrl={site?.logoHorizontalUrl}
         logoUrl={site?.logoUrl}
-        clinicName={site?.clinicName}
+        clinicName={brandName}
         professionalName={profile?.displayName || profile?.fullName}
         crpCrm={profile?.crpCrm}
         shouldShowLocation={site?.showLocation}
@@ -146,7 +145,7 @@ function RegisterContent() {
 
       {/* 3. Rodapé Oficial do MiniSite */}
       <SiteFooter
-        clinicName={site?.clinicName || brandName}
+        clinicName={brandName}
         professionalName={profile?.displayName || profile?.fullName}
         crpCrm={profile?.crpCrm}
         rodapeConfig={sectionsConfig?.rodape}
@@ -160,7 +159,7 @@ export default function RegisterPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[var(--public-page-bg)]">
+        <div className="min-h-screen flex items-center justify-center public-floral-background">
           <div className="w-8 h-8 rounded-full border-2 border-[var(--primary)] border-t-transparent animate-spin" />
         </div>
       }

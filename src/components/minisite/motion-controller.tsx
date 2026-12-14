@@ -23,7 +23,7 @@ declare global {
   }
 }
 
-export function MiniSiteMotionController() {
+export function MiniSiteMotionController({ legacyHeroEntrance = true }: { legacyHeroEntrance?: boolean }) {
   useGSAP(() => {
     if (typeof window !== "undefined" && window.__psiHeroPendingTimer) {
       clearTimeout(window.__psiHeroPendingTimer);
@@ -37,8 +37,11 @@ export function MiniSiteMotionController() {
     const rootEl = typeof document !== "undefined" ? document.documentElement : null;
 
     // Se o usuário prefere redução de movimento, garante visibilidade imediata e cancela movimentos espaciais
-    if (isReducedMotion()) rootEl?.classList.remove("hero-anim-pending");
-    if (isReducedMotion() || !rootEl?.hasAttribute("data-home-preload")) return;
+    if (!legacyHeroEntrance || isReducedMotion()) {
+      rootEl?.classList.remove("hero-anim-pending");
+      return;
+    }
+    if (!rootEl?.hasAttribute("data-home-preload")) return;
 
     const isDesktop = typeof window !== "undefined" && window.innerWidth >= 768;
     const isHeroDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
