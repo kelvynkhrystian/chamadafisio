@@ -438,7 +438,7 @@ export default function AdminDashboardPage() {
       <div ref={kpiGridRef} className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {/* Card 1 — Receita deste Mês (Card Hero em Laranja/Tema) */}
         <div
-          className="relative overflow-hidden rounded-2xl p-3.5 sm:p-5 bg-[var(--button-bg,#CA4C0A)] text-white shadow-md flex flex-col justify-between min-h-[120px] sm:min-h-[146px]"
+          className="relative overflow-hidden rounded-2xl p-3.5 sm:p-5 bg-[var(--button-bg,#CA4C0A)] text-white shadow-md flex min-w-0 flex-col justify-between min-h-[120px] sm:min-h-[146px]"
           style={{
             background:
               "linear-gradient(135deg, var(--button-bg, #CA4C0A) 0%, var(--primary, #EA580C) 100%)",
@@ -458,7 +458,7 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="relative z-10 mt-1.5 sm:mt-2">
-            <div className="font-heading text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight tabular-nums leading-tight whitespace-nowrap text-white">
+            <div className="font-heading text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight tabular-nums leading-tight [overflow-wrap:anywhere] text-white">
               {formatBRL(data.revenueMonth.realCents)}
             </div>
             <div className="mt-2 sm:mt-2.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -482,7 +482,7 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Card 2 — Atendimentos Hoje */}
-        <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C] flex flex-col justify-between min-h-[120px] sm:min-h-[146px] p-3.5 sm:p-5">
+        <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C] flex min-w-0 flex-col justify-between min-h-[120px] sm:min-h-[146px] p-3.5 sm:p-5">
           <div className="flex items-center justify-between gap-1.5 sm:gap-2">
             <span className="text-[11px] sm:text-xs font-medium text-[#525252] dark:text-[#A6A6A6] leading-tight">
               Atendimentos Hoje
@@ -492,11 +492,11 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="mt-1.5 sm:mt-2 flex items-end justify-between gap-2 sm:gap-3">
-            <div className="font-heading text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight tabular-nums leading-tight text-[#171717] dark:text-[#F5F5F5]">
+          <div className="mt-1.5 sm:mt-2 grid min-w-0 grid-cols-1 items-end sm:grid-cols-[minmax(0,max-content)_minmax(0,1fr)] sm:gap-3">
+            <div className="font-heading text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight tabular-nums leading-tight [overflow-wrap:anywhere] text-[#171717] dark:text-[#F5F5F5]">
               {todayCount}
             </div>
-            <div className="hidden sm:block w-20 xl:w-24 shrink-0">
+            <div className="hidden min-w-0 w-full max-w-20 justify-self-end sm:block xl:max-w-24">
               <MiniSparkline values={sparklines?.appointments7d || [0, todayCount]} height={34} />
             </div>
           </div>
@@ -512,7 +512,7 @@ export default function AdminDashboardPage() {
         </Card>
 
         {/* Card 3 — Pacientes Cadastrados */}
-        <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C] flex flex-col justify-between min-h-[120px] sm:min-h-[146px] p-3.5 sm:p-5">
+        <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C] flex min-w-0 flex-col justify-between min-h-[120px] sm:min-h-[146px] p-3.5 sm:p-5">
           <div className="flex items-center justify-between gap-1.5 sm:gap-2">
             <span className="text-[11px] sm:text-xs font-medium text-[#525252] dark:text-[#A6A6A6] leading-tight">
               Pacientes Cadastrados
@@ -522,11 +522,11 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="mt-1.5 sm:mt-2 flex items-end justify-between gap-2 sm:gap-3">
-            <div className="font-heading text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight tabular-nums leading-tight text-[#171717] dark:text-[#F5F5F5]">
+          <div className="mt-1.5 sm:mt-2 grid min-w-0 grid-cols-1 items-end sm:grid-cols-[minmax(0,max-content)_minmax(0,1fr)] sm:gap-3">
+            <div className="font-heading text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight tabular-nums leading-tight [overflow-wrap:anywhere] text-[#171717] dark:text-[#F5F5F5]">
               {data?.activePatientsCount ?? 0}
             </div>
-            <div className="hidden sm:block w-20 xl:w-24 shrink-0">
+            <div className="hidden min-w-0 w-full max-w-20 justify-self-end sm:block xl:max-w-24">
               <MiniSparkline
                 values={sparklines?.patients7d || [0, 0]}
                 color="#10B981"
@@ -551,7 +551,7 @@ export default function AdminDashboardPage() {
         </Card>
 
         {/* Card 4 — Recebimentos Pendentes */}
-        <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C] flex flex-col justify-between min-h-[120px] sm:min-h-[146px] p-3.5 sm:p-5">
+        <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C] flex min-w-0 flex-col justify-between min-h-[120px] sm:min-h-[146px] p-3.5 sm:p-5">
           <div className="flex items-center justify-between gap-1.5 sm:gap-2">
             <span className="text-[11px] sm:text-xs font-medium text-[#525252] dark:text-[#A6A6A6] leading-tight">
               Recebimentos Pendentes
@@ -561,11 +561,11 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="mt-1.5 sm:mt-2 flex items-end justify-between gap-2 sm:gap-3">
-            <div className="font-heading text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight tabular-nums leading-tight whitespace-nowrap text-[#171717] dark:text-[#F5F5F5]">
+          <div className="mt-1.5 sm:mt-2 grid min-w-0 grid-cols-1 items-end sm:grid-cols-[minmax(0,max-content)_minmax(0,1fr)] sm:gap-3">
+            <div className="font-heading text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight tabular-nums leading-tight [overflow-wrap:anywhere] text-[#171717] dark:text-[#F5F5F5]">
               {formatBRL(data?.pendingBalanceCents ?? 0)}
             </div>
-            <div className="hidden sm:block w-20 xl:w-24 shrink-0">
+            <div className="hidden min-w-0 w-full max-w-20 justify-self-end sm:block xl:max-w-24">
               <MiniSparkline
                 values={sparklines?.pending7d || [0, 0]}
                 color="#F59E0B"

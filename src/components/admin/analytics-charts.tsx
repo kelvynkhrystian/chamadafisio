@@ -21,11 +21,12 @@ export function MiniSparkline({
   const range = maxVal - minVal;
 
   const width = 140;
+  const padX = 3;
   const padY = 5;
   const usableH = height - padY * 2;
 
   const points = safeValues.map((val, idx) => {
-    const x = (idx / Math.max(1, safeValues.length - 1)) * width;
+    const x = padX + (idx / (safeValues.length - 1)) * (width - padX * 2);
     const norm = range > 0 ? (val - minVal) / range : 0.2;
     const y = padY + (1 - norm) * usableH;
     return { x, y };
@@ -38,12 +39,12 @@ export function MiniSparkline({
     return `${acc} C ${cpX} ${prev.y.toFixed(1)}, ${cpX} ${pt.y.toFixed(1)}, ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
   }, "");
 
-  const areaD = `${lineD} L ${width} ${height} L 0 ${height} Z`;
+  const areaD = `${lineD} L ${width - padX} ${height} L ${padX} ${height} Z`;
 
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
-      className={`w-full overflow-visible ${className}`}
+      className={`block w-full overflow-hidden ${className}`}
       style={{ height }}
       aria-hidden="true"
     >
