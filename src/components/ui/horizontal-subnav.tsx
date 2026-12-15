@@ -7,8 +7,9 @@ export function HorizontalSubnav({
   className,
   role = "group",
   activeValue,
+  fitMobile = false,
   ...props
-}: HTMLAttributes<HTMLDivElement> & { activeValue?: string }) {
+}: HTMLAttributes<HTMLDivElement> & { activeValue?: string; fitMobile?: boolean }) {
   const railRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointerId: number; x: number; scrollLeft: number } | null>(null);
   const suppressClick = useRef(false);
@@ -32,6 +33,7 @@ export function HorizontalSubnav({
       className={cn(
         "flex w-full min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto rounded-2xl border border-[#E5E5E5] bg-[#F4F4F5] p-1.5 text-xs select-none dark:border-[#2C2C2C] dark:bg-[#141414] sm:w-fit",
         "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0 [&>*]:whitespace-nowrap data-[overflowing]:cursor-grab data-[dragging]:cursor-grabbing data-[dragging]:[&_*]:cursor-grabbing",
+        fitMobile && "max-sm:flex-wrap max-sm:overflow-visible max-sm:[&>*]:flex-1 max-sm:[&>*]:justify-center max-sm:[&>*]:whitespace-normal",
         className,
       )}
       onPointerEnter={(event) => {

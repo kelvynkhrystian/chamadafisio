@@ -91,10 +91,11 @@ test("4. Lei da Conectividade Uniforme aplicada em todos os formulários extenso
   }
 });
 
-test("5. Contratos das Leis de UX aplicadas em /agendar, /paciente, /login, /cadastro e /admin", () => {
+test("5. Contratos de UX no agendamento público e no painel administrativo", () => {
   const agendar = fs.readFileSync(path.join(root, "src/app/agendar/page.tsx"), "utf8");
   assert.ok(agendar.includes("formatCountdown"), "/agendar deve exibir contador regressivo da reserva temporária");
-  assert.ok(agendar.includes("buildGoogleCalendarUrl") && agendar.includes("buildAppointmentIcsContent"), "/agendar deve oferecer Google Calendar e .ics no sucesso");
+  assert.match(agendar, /Resumo da solicitação/);
+  assert.match(agendar, /O horário aguarda confirmação/);
   assert.ok(agendar.includes("Mais procurado"), "/agendar deve aplicar Efeito Von Restorff no serviço principal");
   assert.ok(agendar.includes("sm:hidden fixed bottom-0"), "/agendar deve incluir barra sticky no polegar no mobile (Lei de Fitts)");
 
@@ -106,12 +107,7 @@ test("5. Contratos das Leis de UX aplicadas em /agendar, /paciente, /login, /cad
   assert.strictEqual(login.includes('fetch("/api/profile"'), false, "/login não deve mais disparar 404 em /api/profile");
   assert.strictEqual(cadastro.includes('fetch("/api/profile"'), false, "/cadastro não deve mais disparar 404 em /api/profile");
 
-  const paciente = fs.readFileSync(path.join(root, "src/app/paciente/page.tsx"), "utf8");
-  assert.ok(paciente.includes("Antes da sua consulta"), "/paciente deve exibir pendências Zeigarnik antes da sessão");
-  assert.ok(
-    paciente.indexOf("Seu Próximo Atendimento") < paciente.indexOf("ATALHOS RÁPIDOS DO PACIENTE"),
-    "/paciente deve exibir o Próximo Atendimento acima dos atalhos secundários (Posição Serial)"
-  );
+  assert.match(cadastro, /redirect\("\/"\)/);
 
   const adminHome = fs.readFileSync(path.join(root, "src/app/admin/page.tsx"), "utf8");
   assert.ok(adminHome.includes("Próximo atendimento"), "/admin deve destacar o próximo atendimento (Pareto)");

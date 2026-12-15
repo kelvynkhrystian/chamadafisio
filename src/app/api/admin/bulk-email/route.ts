@@ -18,8 +18,8 @@ const sendSchema = z.object({
 
 const patientSelect = { id: true, fullName: true, email: true } as const;
 
-function eligible(email: string) {
-  return emailSchema.safeParse(email).success && !isFakeOrSimulatedDeliveryLog({ recipient: email });
+function eligible(email: string | null): email is string {
+  return email !== null && emailSchema.safeParse(email).success && !isFakeOrSimulatedDeliveryLog({ recipient: email });
 }
 
 function handleError(error: unknown) {

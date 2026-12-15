@@ -30,28 +30,16 @@ test("1. Rota Dedicada de Novo Paciente (/admin/pacientes/novo)", () => {
     form.includes("Dados de Cadastro e Acesso") || form.includes("Dados Pessoais"),
     "Deve conter seção principal de cadastro"
   );
-  assert.ok(
-    form.includes("sendAccessEmail") && form.includes("Enviar e-mail de cadastro com acesso à plataforma"),
-    "Deve conter toggle de envio de e-mail de cadastro com acesso à plataforma"
-  );
+  assert.match(form, /E-mail \(opcional\)/);
+  assert.match(form, /WhatsApp \/ Telefone \(opcional\)/);
+  assert.doesNotMatch(form, /sendAccessEmail|type="password"/);
   assert.ok(
     form.includes("Proteção ao Menor") && form.includes("guardianCpf"),
     "Deve conter seção de Proteção ao Menor de Idade"
   );
 
-  // Tela de sucesso e cópia em um clique do link de acesso
-  assert.ok(
-    content.includes("Paciente Cadastrado com Sucesso"),
-    "Deve apresentar tela de sucesso após criação"
-  );
-  assert.ok(
-    content.includes("setupLink") && content.includes("createdPatient"),
-    "Deve exibir link de criação de senha após cadastro"
-  );
-  assert.ok(
-    content.includes("navigator.clipboard.writeText"),
-    "Deve conter botão de copiar link"
-  );
+  assert.match(content, /Paciente Cadastrado com Sucesso/);
+  assert.doesNotMatch(content, /setupLink|criação de senha/);
 
   // Prevenção de perda de dados / mudanças não salvas
   assert.ok(
@@ -91,12 +79,9 @@ test("2. Rota Dedicada de Edição de Paciente (/admin/pacientes/[id]/editar)", 
     content.includes("/api/patients/") && content.includes('"PATCH"'),
     "Deve enviar requisição PATCH para /api/patients/[id]"
   );
-  assert.ok(
-    content.includes("Acesso e Senha do Paciente") &&
-      content.includes("Definir Nova Senha") &&
-      content.includes("send-password-reset"),
-    "Deve permitir definir nova senha (sem ver a antiga) e enviar e-mail de redefinição"
-  );
+  assert.match(content, /E-mail \(opcional\)/);
+  assert.match(content, /WhatsApp \(opcional\)/);
+  assert.doesNotMatch(content, /send-password-reset|newPassword/);
 
   // Prevenção de perda de dados
   assert.ok(
@@ -144,9 +129,6 @@ test("5. Diálogos de confirmação rápidos e seguros são preservados como mod
     "utf8"
   );
 
-  // Confirmação de reenvio de anamnese é uma decisão simples (sim/não), deve permanecer modal
-  assert.ok(
-    patientDetailContent.includes("Solicitar Novo Preenchimento de Anamnese"),
-    "Diálogos de confirmação atômica (sim/não) devem ser preservados como modal"
-  );
+  assert.match(patientDetailContent, /Cancelar envio de formulário/);
+  assert.match(patientDetailContent, /Copiar link de resposta única/);
 });

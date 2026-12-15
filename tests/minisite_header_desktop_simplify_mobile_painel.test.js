@@ -47,7 +47,7 @@ test("2. Mobile drawer: substitui badge 'ADMIN' por ação clicável 'Painel' re
   const src = fs.readFileSync(headerPath, "utf-8");
 
   assert.ok(src.includes('const hasDashboardAccess = user?.role === "ADMIN" || user?.role === "PATIENT";'));
-  assert.ok(src.includes('const dashboardUrl = user?.role === "ADMIN" ? "/admin" : "/paciente";'));
+  assert.ok(src.includes('const dashboardUrl = "/admin";'));
 
   const mobileAuth = src.split("Autenticação no Mobile")[1];
   assert.ok(mobileAuth.includes("{initials}"), "Avatar deve ser preservado no menu mobile");

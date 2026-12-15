@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import {
   getActivePaymentOptions,
@@ -14,6 +14,7 @@ import { resolvePublicOrigin } from "@/lib/public-origin";
 const payInvoiceSchema = z.object({
   gatewayProvider: z.enum(["MERCADO_PAGO", "PAGBANK", "INFINITEPAY"]).optional(),
   regenerate: z.boolean().optional().default(false),
+  forAppointment: z.boolean().optional().default(false),
 });
 
 function isBrokenInfinitePaySandboxLink(url?: string | null): boolean {
@@ -26,7 +27,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireAuth();
+    const session = await requireAdmin();
     if (await isRestoreInProgress()) {
       return NextResponse.json({ error: RESTORE_MAINTENANCE_MESSAGE }, { status: 503 });
     }
@@ -42,8 +43,45 @@ export async function POST(
       );
     }
 
+    if (parsed.data.forAppointment) {
+      const appointment = await prisma.appointment.findUnique({
+        where: { id },
+        include: { payment: true, service: true },
+      });
+      if (!appointment) {
+        return NextResponse.json({ error: "Agendamento não encontrado." }, { status: 404 });
+      }
+      if (
+        !["PENDING_CONFIRMATION", "CONFIRMED", "COMPLETED"].includes(appointment.status) ||
+        (appointment.publicRequest && appointment.status === "PENDING_CONFIRMATION")
+      ) {
+        return NextResponse.json({ error: "Aceite a solicitação antes de gerar a cobrança." }, { status: 409 });
+      }
+      if (!appointment.payment) {
+        if (appointment.service.isFree || appointment.service.priceCents <= 0) {
+          return NextResponse.json({ error: "Este atendimento é gratuito." }, { status: 400 });
+        }
+        const options = await getActivePaymentOptions();
+        if (!options.some((option) => option.provider !== "IN_PERSON")) {
+          return NextResponse.json({ error: "Ative um meio de pagamento on-line nas integrações." }, { status: 409 });
+        }
+        await prisma.payment.upsert({
+          where: { appointmentId: id },
+          create: {
+            appointmentId: id,
+            patientId: appointment.patientId,
+            amountCents: appointment.service.priceCents,
+            status: "PENDING",
+            method: "IN_PERSON",
+            adminCheckout: true,
+          },
+          update: {},
+        });
+      }
+    }
+
     const payment = await prisma.payment.findUnique({
-      where: { id },
+      where: parsed.data.forAppointment ? { appointmentId: id } : { id },
       include: {
         patient: true,
         appointment: {
@@ -55,10 +93,6 @@ export async function POST(
 
     if (!payment) {
       return NextResponse.json({ error: "Fatura não encontrada." }, { status: 404 });
-    }
-
-    if (session.role === "PATIENT" && payment.patientId !== session.userId) {
-      return NextResponse.json({ error: "Acesso não autorizado a esta fatura." }, { status: 403 });
     }
 
     if (payment.status !== "PENDING" && payment.status !== "REJECTED") {
@@ -172,13 +206,13 @@ export async function POST(
         patient: {
           id: payment.patient.id,
           fullName: payment.patient.fullName,
-          email: payment.patient.email,
+          email: payment.patient.email || "",
           phone: payment.patient.phone,
           cpf: payment.patient.cpf,
         },
         amountCents: payment.amountCents,
         description,
-        returnUrl: `${publicOrigin}/paciente/financeiro`,
+        returnUrl: publicOrigin,
       },
       {
         ...gatewayData.credentials,
@@ -210,6 +244,7 @@ export async function POST(
       where: { id: payment.id },
       data: {
         status: "PENDING",
+        adminCheckout: true,
         method: chosenProvider as any,
         gatewayProvider: chosenProvider,
         gatewayPaymentId: payResult.gatewayPaymentId || null,

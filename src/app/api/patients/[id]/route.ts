@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin, hashPassword } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
+import { patientContactFields } from "@/lib/patient-contact";
 import { findPatientByNormalizedCpf } from "@/lib/auth-lookup";
 
 const patientUpdateSchema = z.object({
-  fullName: z.string().trim().min(3).optional(),
-  email: z.string().trim().email("E-mail inválido").optional(),
-  phone: z.string().trim().min(8).optional(),
+  fullName: z.string().trim().min(1).max(160).optional(),
+  ...patientContactFields,
   cpf: z.string().nullable().optional(),
   birthDate: z.string().nullable().optional(),
   gender: z.string().nullable().optional(),
@@ -15,11 +15,6 @@ const patientUpdateSchema = z.object({
   emergencyContact: z.string().nullable().optional(),
   isActive: z.boolean().optional(),
   smsOptIn: z.boolean().optional(),
-  newPassword: z
-    .string()
-    .min(8, "A nova senha deve ter no mínimo 8 caracteres.")
-    .max(128)
-    .optional(),
 });
 
 export async function GET(
@@ -118,29 +113,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Paciente não encontrado." }, { status: 404 });
     }
 
-    const { newPassword, email: rawEmail, ...profileFields } = result.data;
-
-    let normalizedEmail: string | undefined;
-    if (rawEmail) {
-      normalizedEmail = rawEmail.trim().toLowerCase();
-      const [emailOwner, adminOwner] = await Promise.all([
-        prisma.patient.findUnique({
-          where: { email: normalizedEmail },
-          select: { id: true },
-        }),
-        prisma.adminAccount.findUnique({
-          where: { email: normalizedEmail },
-          select: { id: true },
-        }),
-      ]);
-      if ((emailOwner && emailOwner.id !== id) || adminOwner) {
-        return NextResponse.json(
-          { error: "Já existe outra conta cadastrada com este e-mail." },
-          { status: 409 }
-        );
-      }
-    }
-
+    const { email, ...profileFields } = result.data;
     let normalizedCpf: string | null | undefined = undefined;
     if (profileFields.cpf !== undefined) {
       normalizedCpf = profileFields.cpf ? profileFields.cpf.replace(/\D/g, "") || null : null;
@@ -171,8 +144,6 @@ export async function PATCH(
       }
     }
 
-    const newPasswordHash = newPassword ? await hashPassword(newPassword) : undefined;
-
     const updated = await prisma.patient.update({
       where: { id },
       data: {
@@ -186,10 +157,7 @@ export async function PATCH(
         ...(profileFields.emergencyContact !== undefined
           ? { emergencyContact: profileFields.emergencyContact?.trim() || null }
           : {}),
-        ...(normalizedEmail ? { email: normalizedEmail } : {}),
-        ...(newPasswordHash
-          ? { passwordHash: newPasswordHash, mustChangePassword: false }
-          : {}),
+        ...(email !== undefined ? { email: email || null } : {}),
         ...(profileFields.smsOptIn !== undefined
           ? {
               smsOptIn: profileFields.smsOptIn,
@@ -208,15 +176,12 @@ export async function PATCH(
       data: {
         userId: adminSession.userId,
         userRole: "ADMIN",
-        action: newPasswordHash && Object.keys(profileFields).length === 0 && !normalizedEmail
-          ? "ADMIN_PATIENT_PASSWORD_UPDATED"
-          : "PATIENT_UPDATED_BY_ADMIN",
+        action: "PATIENT_UPDATED_BY_ADMIN",
         resource: "Patient",
         resourceId: id,
         details: JSON.stringify({
           ...profileFields,
-          ...(normalizedEmail ? { emailChanged: true } : {}),
-          ...(newPasswordHash ? { passwordChangedByAdmin: true } : {}),
+          ...(email !== undefined ? { emailChanged: true } : {}),
         }),
         ipAddress: req.headers.get("x-forwarded-for") || "127.0.0.1",
       },
@@ -315,7 +280,7 @@ export async function DELETE(
       return NextResponse.json({
         success: true,
         action: "ARCHIVED",
-        message: "Conta do paciente inativada com sucesso. O login e os agendamentos foram suspensos, e os registros clínicos foram preservados com segurança.",
+        message: "Cadastro do paciente inativado. Os registros clínicos foram preservados.",
       });
     }
 

@@ -18,7 +18,7 @@ import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { StepProgress } from "@/components/ui/step-progress";
-import { useToast } from "@/components/ui/feedback-provider";
+import { useConfirm, useToast } from "@/components/ui/feedback-provider";
 import {
   BookingDateTimePicker,
   type Slot,
@@ -51,7 +51,7 @@ interface PackageItem {
   acceptedAt?: string;
   patient: {
     fullName: string;
-    email: string;
+    email: string | null;
   };
   appointments: Array<{
     id: string;
@@ -84,6 +84,8 @@ interface PackageSelectedSlot {
 
 export default function AdminPackagesPage() {
   const { toast } = useToast();
+  const confirm = useConfirm();
+  const [acceptingPackageId, setAcceptingPackageId] = useState<string | null>(null);
   const pathname = usePathname();
   const isEmbedded = pathname !== "/admin/pacotes";
   const [packages, setPackages] = useState<PackageItem[]>([]);
@@ -146,6 +148,27 @@ export default function AdminPackagesPage() {
       setPickerDate(toLocalDateString(new Date(), clinicTimezone));
     }
   }, [isModalOpen, clinicTimezone]);
+
+  const recordPackageAcceptance = async (pkg: PackageItem) => {
+    const approved = await confirm({
+      title: "Registrar aceite do pacote?",
+      description: "Confirme após combinar os horários com o paciente. Esta ação registra as sessões na agenda.",
+      confirmLabel: "Registrar aceite",
+    });
+    if (!approved) return;
+    setAcceptingPackageId(pkg.id);
+    try {
+      const response = await fetch(`/api/packages/${pkg.id}/accept`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Não foi possível registrar o aceite.");
+      setPackages((current) => current.map((item) => item.id === pkg.id ? data.package : item));
+      toast.success("Pacote confirmado na agenda.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível registrar o aceite.");
+    } finally {
+      setAcceptingPackageId(null);
+    }
+  };
 
   const handleOpenDeleteModal = (pkg: PackageItem) => {
     setDeletingPackage(pkg);
@@ -448,7 +471,7 @@ export default function AdminPackagesPage() {
             />
           </div>
 
-          <HorizontalSubnav aria-label="Status dos pacotes" activeValue={statusFilter}>
+          <HorizontalSubnav fitMobile aria-label="Status dos pacotes" activeValue={statusFilter}>
             {filterOptions.map((opt) => {
               const active = statusFilter === opt.key;
               return (
@@ -702,10 +725,16 @@ export default function AdminPackagesPage() {
                         {isAccepted
                           ? "Proteção atômica confirmada"
                           : isProposed
-                          ? "Aguardando aceite do paciente"
+                          ? "Aguardando registro do aceite"
                           : "Horários liberados na agenda"}
                       </span>
                     </div>
+
+                    {isProposed && (
+                      <Button size="sm" variant="outline" disabled={acceptingPackageId !== null} isLoading={acceptingPackageId === pkg.id} onClick={() => recordPackageAcceptance(pkg)}>
+                        Registrar aceite
+                      </Button>
+                    )}
 
                     <Button
                       type="button"

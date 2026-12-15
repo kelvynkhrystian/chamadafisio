@@ -478,7 +478,7 @@ export default function AdminServicesPage() {
 
       {/* ================= NAVEGAÇÃO INTERNA EM ABAS (SEGMENTADA) ================= */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <HorizontalSubnav aria-label="Seções de serviços" activeValue={activeTab}>
+        <HorizontalSubnav fitMobile aria-label="Seções de serviços" activeValue={activeTab}>
           <button
             type="button"
             onClick={() => handleTabChange("services")}

@@ -279,7 +279,7 @@ test("Integrações 1 — Contratos de Segurança (RBAC, Zod, Criptografia, LGPD
     path.join(process.cwd(), "src/app/api/auth/register-patient/route.ts"),
     "utf8"
   );
-  assert.ok(registerApi.includes("smsOptIn: z.boolean().optional().default(false)"));
+  assert.match(registerApi, /status: 410/);
 
   const recoverApi = fs.readFileSync(
     path.join(process.cwd(), "src/app/api/auth/recover-password/route.ts"),

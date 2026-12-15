@@ -55,6 +55,13 @@ const nextConfig = {
           },
         ],
       },
+      ...["/formularios/:path*", "/consulta-virtual/:path*"].map((source) => ({
+        source,
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      })),
     ];
   },
 };

@@ -67,13 +67,13 @@ export async function DELETE(
       return NextResponse.json({ error: "Atribuição não encontrada." }, { status: 404 });
     }
 
-    // Se estiver concluído, não permitimos exclusão acidental; marcamos como CANCELLED ou exclui se solicitado
-    await prisma.patientFormAssignment.update({
-      where: { id: assignmentId },
-      data: {
-        status: "CANCELLED",
-      },
+    const cancelled = await prisma.patientFormAssignment.updateMany({
+      where: { id: assignmentId, status: { in: ["PENDING", "IN_PROGRESS", "EXPIRED"] } },
+      data: { status: "CANCELLED" },
     });
+    if (!cancelled.count) {
+      return NextResponse.json({ error: "O formulário já foi respondido ou cancelado." }, { status: 409 });
+    }
 
     // Registra auditoria
     await prisma.auditLog.create({

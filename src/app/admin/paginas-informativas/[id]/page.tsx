@@ -389,7 +389,7 @@ export default function AdminEditarPaginaInformativaPage({
 
       {/* ================= SELETOR DE MODOS DE VISUALIZAÇÃO ================= */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 border-b border-[#E5E5E5] dark:border-[#2C2C2C] pb-3">
-        <HorizontalSubnav aria-label="Visualização do editor" activeValue={viewMode}>
+        <HorizontalSubnav fitMobile aria-label="Visualização do editor" activeValue={viewMode}>
           <button
             type="button"
             onClick={() => setViewMode("edit")}

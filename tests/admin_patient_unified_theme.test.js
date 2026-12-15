@@ -126,7 +126,7 @@ test("5. Persistência Independente: Preferência de Admin e Paciente são desac
   assert.strictEqual(mockLocalStorage.getItem("psi_theme_patient"), "dark", "Escolha do admin não afeta o paciente");
 });
 
-test("6. Layouts Admin e Paciente: Uso consistente de bordas, superfícies Deep Black e tokens de tema", () => {
+test("6. Tema do painel administrativo e redirecionamento da área desativada", () => {
   const adminLayout = fs.readFileSync(path.join(__dirname, "../src/app/admin/layout.tsx"), "utf8");
   const patientLayout = fs.readFileSync(path.join(__dirname, "../src/app/paciente/layout.tsx"), "utf8");
 
@@ -135,15 +135,7 @@ test("6. Layouts Admin e Paciente: Uso consistente de bordas, superfícies Deep 
   assert.ok(adminLayout.includes("dark:bg-[#0C0C0C]") || adminLayout.includes("dark:bg-[#080808]"), "Container admin deve usar fundo neutro (#0C0C0C ou #080808)");
   assert.ok(adminLayout.includes("var(--primary)"), "Admin deve utilizar token var(--primary)");
 
-  assert.ok(patientLayout.includes("dark:bg-[#141414]") || patientLayout.includes("dark:bg-[#101010]"), "Sidebar paciente deve usar paleta neutra (#141414 ou #101010)");
-  assert.ok(patientLayout.includes("dark:bg-[#0C0C0C]") || patientLayout.includes("dark:bg-[#080808]"), "Container paciente deve usar fundo neutro (#0C0C0C ou #080808)");
-  assert.ok(patientLayout.includes("var(--primary)"), "Paciente deve utilizar token var(--primary)");
-
-  // Botão de Agendamento do paciente não possui teal fixo
-  assert.ok(
-    !patientLayout.includes("bg-teal-600 hover:bg-teal-700"),
-    "Botão de agendamento do paciente não deve conter classe hardcoded bg-teal-600"
-  );
+  assert.match(patientLayout, /redirect\("\/"\)/);
 });
 
 test("7. Componentes Compartilhados: Card, Button, Input, Badge, Alert e Modal harmonizados com Deep Black", () => {

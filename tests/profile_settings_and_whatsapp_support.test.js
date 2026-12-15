@@ -109,29 +109,12 @@ test("4. Site Admin: Isolamento completo de identidade pública, contatos públi
   assert.ok(content.includes("whatsappChatUrlPreview"), "Deve manter prévia funcional do WhatsApp");
 });
 
-test("5. Suporte via WhatsApp na Área do Paciente", () => {
-  // 1. Rota de API
-  const routePath = path.join(__dirname, "../src/app/api/patient/support/route.ts");
-  assert.ok(fs.existsSync(routePath), "A rota /api/patient/support deve existir");
-
-  const routeContent = fs.readFileSync(routePath, "utf8");
-  assert.ok(routeContent.includes("requirePatient"), "Rota de suporte deve ser restrita ao paciente");
-  assert.ok(routeContent.includes("buildWhatsAppLink"), "Rota deve utilizar utilitário de link do WhatsApp");
-  assert.ok(
-    routeContent.includes("Olá! Estou acessando o Portal do Paciente e gostaria de falar com o suporte"),
-    "Deve conter a mensagem padrão de suporte especificada"
-  );
-  assert.ok(!routeContent.includes("cpf"), "Não pode expor CPF do paciente");
-  assert.ok(!routeContent.includes("clinicalRecord"), "Não pode expor prontuários clínicos");
-
-  // 2. Layout do Paciente
-  const layoutPath = path.join(__dirname, "../src/app/paciente/layout.tsx");
-  const layoutContent = fs.readFileSync(layoutPath, "utf8");
-
-  assert.ok(layoutContent.includes("/api/patient/support"), "Layout deve consumir API de suporte");
-  assert.ok(layoutContent.includes("WhatsAppIcon") || layoutContent.includes("MessageCircle"), "Layout deve exibir ícone de WhatsApp/MessageCircle");
-  assert.ok(layoutContent.includes("Suporte"), "Layout deve exibir ação nomeada 'Suporte'");
-  assert.ok(layoutContent.includes('target="_blank"'), "Ação deve abrir em nova aba");
+test("5. Contato pelo WhatsApp a partir do pedido público", () => {
+  const booking = fs.readFileSync(path.join(__dirname, "../src/app/agendar/page.tsx"), "utf8");
+  const portal = fs.readFileSync(path.join(__dirname, "../src/app/paciente/layout.tsx"), "utf8");
+  assert.match(booking, /buildWhatsAppLink/);
+  assert.match(booking, /window\.location\.assign\(whatsappUrl\)/);
+  assert.match(portal, /redirect\("\/"\)/);
 });
 
 test("6. MiniSite: Padronização idêntica dos botões flutuantes (52x52px)", () => {

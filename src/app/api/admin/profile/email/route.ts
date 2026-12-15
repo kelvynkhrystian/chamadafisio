@@ -86,28 +86,17 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const [existingWithEmail, existingPatientWithEmail] = await Promise.all([
-      prisma.adminAccount.findUnique({
-        where: { email: newEmail },
-        select: { id: true },
-      }),
-      prisma.patient.findUnique({
-        where: { email: newEmail },
-        select: { id: true },
-      }),
-    ]);
+    const existingWithEmail = await prisma.adminAccount.findUnique({
+      where: { email: newEmail },
+      select: { id: true },
+    });
     if (existingWithEmail && existingWithEmail.id !== admin.id) {
       return NextResponse.json(
         { error: "Este e-mail já está em uso por outra conta administrativa." },
         { status: 409 }
       );
     }
-    if (existingPatientWithEmail) {
-      return NextResponse.json(
-        { error: "Este e-mail já está cadastrado em uma conta de paciente. Utilize um endereço exclusivo para o acesso administrativo." },
-        { status: 409 }
-      );
-    }
+
 
     const updatedAdmin = await prisma.adminAccount.update({
       where: { id: admin.id },

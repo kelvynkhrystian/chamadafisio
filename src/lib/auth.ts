@@ -67,7 +67,7 @@ export async function verifyToken(token: string): Promise<SessionPayload | null>
     if (
       payload.purpose !== undefined ||
       typeof payload.userId !== "string" ||
-      typeof payload.role !== "string"
+      payload.role !== "ADMIN"
     ) {
       return null;
     }

@@ -3,7 +3,6 @@ import { promises as fs } from "fs";
 import path from "path";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
-import { dispatchNotification } from "@/lib/notifications";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import { validatePrivateDocumentMagicBytes } from "@/lib/file-validation";
 
@@ -30,7 +29,6 @@ export async function POST(req: NextRequest) {
     const description = (formData.get("description") as string | null)?.trim() || null;
     const category = (formData.get("category") as string) || "PATIENT_DOCUMENT";
     const patientId = formData.get("patientId") as string | null;
-    const shareDays = formData.get("shareDays") as string | null;
 
     if (!file) {
       return NextResponse.json({ error: "Nenhum arquivo enviado." }, { status: 400 });
@@ -104,41 +102,11 @@ export async function POST(req: NextRequest) {
 
     let shareRecord = null;
 
-    // Compartilhamento com o paciente
+    // Preserva o vínculo histórico entre documento e ficha para consulta interna.
     if (patientId) {
-      const days = shareDays !== null ? parseInt(shareDays, 10) : 30;
-      const expiresAt = days > 0 ? new Date(Date.now() + days * 86400000) : null;
-
       shareRecord = await prisma.storedFileShare.create({
-        data: {
-          fileId: storedFile.id,
-          patientId,
-          canDownload: true,
-          expiresAt,
-        },
+        data: { fileId: storedFile.id, patientId, canDownload: false, expiresAt: null },
       });
-
-      // Dispara Notificação para o Paciente
-      const patient = await prisma.patient.findUnique({
-        where: { id: patientId },
-        select: { id: true, fullName: true },
-      });
-
-      if (patient) {
-        await dispatchNotification({
-          recipientId: patient.id,
-          recipientRole: "PATIENT",
-          eventType: "DOCUMENT_AVAILABLE",
-          targetUrl: "/paciente/documentos",
-          relatedEntityType: "StoredFileShare",
-          relatedEntityId: shareRecord.id,
-          vars: {
-            patientName: patient.fullName,
-            documentName: title || originalName,
-          },
-          idempotencyKey: `doc-share-${shareRecord.id}`,
-        });
-      }
     }
 
     // Auditoria
@@ -163,7 +131,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: "Documento enviado e liberado para o paciente com sucesso.",
+      message: "Documento arquivado com sucesso.",
       file: storedFile,
       share: shareRecord,
     }, { status: 201 });

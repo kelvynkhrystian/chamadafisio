@@ -57,16 +57,11 @@ test("3. Painel Admin (payments-tab.tsx) — Apenas Gateways Oficiais e Remoçã
   assert.ok(content.includes('"IN_PERSON"'), "GATEWAY_ORDER deve conter IN_PERSON");
 });
 
-test("4. Fluxo Público de Agendamento (/agendar) — Logos Oficiais e Badges Informativos", () => {
-  const agendarPath = path.join(process.cwd(), "src", "app", "agendar", "page.tsx");
-  assert.ok(fs.existsSync(agendarPath), "page.tsx de agendamento deve existir");
-
-  const content = fs.readFileSync(agendarPath, "utf-8");
-  assert.ok(content.includes("PaymentProviderLogo"), "Fluxo de agendamento deve exibir PaymentProviderLogo");
-  assert.ok(content.includes("PixBadgeIcon"), "Fluxo de agendamento deve exibir PixBadgeIcon");
-  assert.ok(content.includes("Pix Instantâneo"), "Deve rotular Pix Instantâneo");
-  assert.ok(content.includes("Cartão de Crédito"), "Deve rotular Cartão de Crédito");
-  assert.ok(content.includes("filter"), "Deve filtrar gateways removendo Asaas e Pix Direto");
+test("4. Resumo público sem métodos de cobrança", () => {
+  const page = fs.readFileSync(path.join(process.cwd(), "src/app/agendar/page.tsx"), "utf8");
+  assert.match(page, /Resumo da solicitação/);
+  assert.match(page, /Enviar solicitação e abrir WhatsApp/);
+  assert.doesNotMatch(page, /PaymentProviderLogo|PixBadgeIcon|checkoutUrl/);
 });
 
 test("5. Registro de Gateways e Opções Ativas (/lib/payments/registry.ts)", () => {

@@ -79,27 +79,9 @@ test("Validação de Taxas Oficiais e Configuração dos Gateways", () => {
     "PaymentsTab deve possuir links diretos para os portais oficiais dos gateways"
   );
 
-  // 5. Seletor de forma de pagamento na tela do cliente (/agendar)
-  const agendarPath = path.resolve(process.cwd(), "src/app/agendar/page.tsx");
-  const agendarCode = fs.readFileSync(agendarPath, "utf-8");
-  assert.match(
-    agendarCode,
-    /paymentFilter/,
-    "A tela de agendamento deve controlar o filtro de pagamento por método"
-  );
-  assert.match(
-    agendarCode,
-    /setPaymentFilter\("PIX"\)/,
-    "A tela de agendamento deve permitir filtrar por Pix"
-  );
-  assert.match(
-    agendarCode,
-    /setPaymentFilter\("CARD"\)/,
-    "A tela de agendamento deve permitir filtrar por Cartão de Crédito"
-  );
-  assert.match(
-    agendarCode,
-    /setPaymentFilter\("IN_PERSON"\)/,
-    "A tela de agendamento deve permitir filtrar por Pagamento no Consultório"
-  );
+  const booking = fs.readFileSync(path.resolve(process.cwd(), "src/app/agendar/page.tsx"), "utf8");
+  const agenda = fs.readFileSync(path.resolve(process.cwd(), "src/app/admin/agenda/page.tsx"), "utf8");
+  assert.doesNotMatch(booking, /api\/payments|checkoutUrl/);
+  assert.match(agenda, /Gerar link de pagamento/);
+  assert.match(agenda, /Enviar pelo WhatsApp/);
 });

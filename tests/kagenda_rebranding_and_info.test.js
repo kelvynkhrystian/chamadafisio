@@ -19,15 +19,13 @@ test("Rebranding: Menu Admin possui Chamada PSI, Versão 1.0, logo e botão de s
   );
 });
 
-test("Rebranding: Menu do Paciente exibe a mesma identidade Chamada PSI do Admin", () => {
+test("A rota antiga do portal redireciona para o site", () => {
   const pacienteLayout = readFileSync(
     resolve(process.cwd(), "src/app/paciente/layout.tsx"),
     "utf-8"
   );
 
-  assert.ok(pacienteLayout.includes("Chamada PSI"), "Menu do paciente deve exibir 'Chamada PSI'");
-  assert.ok(pacienteLayout.includes("Versão 1.0"), "Menu do paciente deve exibir 'Versão 1.0'");
-  assert.ok(pacienteLayout.includes("KagendaLogo"), "Menu do paciente deve utilizar a logo oficial");
+  assert.match(pacienteLayout, /redirect\("\/"\)/);
 });
 
 test("Configurações: Aba 'Info' adicionada com dados do app, desenvolvedor e suporte", () => {

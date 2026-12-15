@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { createAtomicHold } from "@/lib/schedule";
-import { getSession } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { toLocalDateString } from "@/lib/utils";
+import { createAtomicHold, getAvailableSlotsForDate } from "@/lib/schedule";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -39,15 +40,24 @@ export async function POST(req: NextRequest) {
     }
 
     const { serviceId, startAt, endAt, holdToken } = result.data;
-    const session = await getSession();
+
+    const start = new Date(startAt);
+    const end = new Date(endAt);
+    const settings = await prisma.systemSettings.findUnique({ where: { id: "default" }, select: { timezone: true } });
+    const timezone = settings?.timezone || "America/Sao_Paulo";
+    const slots = await getAvailableSlotsForDate({
+      dateStr: toLocalDateString(start, timezone), serviceId, timezone, excludeHoldToken: holdToken,
+    });
+    if (!slots.some((slot) => slot.available && slot.startAt === start.toISOString() && slot.endAt === end.toISOString())) {
+      return NextResponse.json({ error: "Este horário não está mais disponível. Escolha outro horário." }, { status: 409 });
+    }
 
     const hold = await createAtomicHold({
       serviceId,
-      startAt: new Date(startAt),
-      endAt: new Date(endAt),
-      patientId: session?.role === "PATIENT" ? session.userId : undefined,
+      startAt: start,
+      endAt: end,
       holdToken,
-      holdExpiryMinutes: 30,
+      holdExpiryMinutes: 15,
       reason: "BOOKING_DRAFT",
     });
 

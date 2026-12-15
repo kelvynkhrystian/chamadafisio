@@ -20,7 +20,7 @@ test("Phase 4 Agenda — 1. Layout Rebrand: Cabeçalho com Mês/Ano, Navegação
     "Deve conter o subtítulo indicando o intervalo da semana ativa"
   );
 
-  // Seletor de visualizações: Semana, Dia, Lista
+  // Seletor de visualizações: Dia, Semana, Mês e Lista
   assert.ok(content.includes('"week"'), "Deve conter modo de visualização Semana");
   assert.ok(content.includes('"day"'), "Deve conter modo de visualização Dia");
   assert.ok(content.includes('"list"'), "Deve conter modo de visualização Lista");
@@ -28,9 +28,13 @@ test("Phase 4 Agenda — 1. Layout Rebrand: Cabeçalho com Mês/Ano, Navegação
   assert.ok(content.includes("Dia"), "Deve renderizar o botão 'Dia'");
   assert.ok(content.includes("Lista"), "Deve renderizar o botão 'Lista'");
 
-  // Navegação de datas (Anterior, Hoje, Próximo)
-  assert.ok(content.includes("handlePrevWeek"), "Deve conter função de navegação para a semana anterior");
-  assert.ok(content.includes("handleNextWeek"), "Deve conter função de navegação para a próxima semana");
+  assert.ok(content.includes('value: "month"'), "Deve oferecer modo Mês");
+  assert.ok(content.includes('changeAgendaView("day", item.date)'), "Selecionar uma data no mês deve abrir o dia");
+  assert.ok(content.includes("aria-expanded={mobileFiltersOpen}"), "Os filtros mobile devem ter um controle de expansão acessível");
+
+  // Navegação de datas
+  assert.ok(content.includes("navigatePeriod(-1)"), "Deve permitir navegar ao período anterior");
+  assert.ok(content.includes("navigatePeriod(1)"), "Deve permitir navegar ao próximo período");
   assert.ok(content.includes("handleToday"), "Deve conter função de atalho para o dia de hoje");
   assert.ok(content.includes("Hoje"), "Deve conter botão 'Hoje'");
 

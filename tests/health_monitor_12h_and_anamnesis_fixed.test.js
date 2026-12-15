@@ -115,47 +115,13 @@ test("2. Sistema de Monitor de Saúde 12h — Avaliação de Gateways de Pagamen
   assert.ok(evalB.outageMessage.includes("WhatsApp"));
 });
 
-test("3. Contingência de Pagamento no Fluxo /agendar e API de Confirmação", () => {
-  // 1. Mensagem de contingência oficial definida
-  const healthMonitor = loadTsModule("src/lib/health-monitor.ts");
-  assert.ok(healthMonitor.PAYMENT_OUTAGE_MESSAGE.includes("WhatsApp"));
-  assert.ok(healthMonitor.PAYMENT_OUTAGE_MESSAGE.includes("problemas no pagamento"));
-
-  // 2. Rota de confirmação de agendamento rejeita quando todos os pagamentos estão offline
-  const confirmRoute = fs.readFileSync(
-    path.join(process.cwd(), "src", "app", "api", "booking", "confirm", "route.ts"),
-    "utf8"
-  );
-  assert.ok(
-    confirmRoute.includes("PAYMENT_OUTAGE_MESSAGE"),
-    "Rota de confirmação deve utilizar PAYMENT_OUTAGE_MESSAGE em caso de queda de meios de pagamento"
-  );
-  assert.ok(
-    confirmRoute.includes("503"),
-    "Deve retornar HTTP 503 Service Unavailable quando todos os pagamentos estiverem offline"
-  );
-
-  // 3. Página /agendar exibe alerta e botão para WhatsApp
-  const agendarPage = fs.readFileSync(
-    path.join(process.cwd(), "src", "app", "agendar", "page.tsx"),
-    "utf8"
-  );
-  assert.ok(
-    agendarPage.includes("isPaymentUnavailable"),
-    "Página de agendamento deve controlar estado de indisponibilidade de pagamento"
-  );
-  assert.ok(
-    agendarPage.includes("Estamos com problemas no pagamento no momento"),
-    "Deve exibir título de alerta de manutenção de pagamento no passo 4"
-  );
-  assert.ok(
-    agendarPage.includes("Entre em contato no WhatsApp") || agendarPage.includes("Falar no WhatsApp"),
-    "Deve renderizar botão para contato direto via WhatsApp"
-  );
-  assert.ok(
-    agendarPage.includes("allPaymentsOffline"),
-    "Deve calcular condição de bloqueio quando serviço for pago e meios estiverem offline"
-  );
+test("3. Pedidos públicos continuam disponíveis quando o checkout está indisponível", () => {
+  const confirmRoute = fs.readFileSync(path.join(process.cwd(), "src/app/api/booking/confirm/route.ts"), "utf8");
+  const payRoute = fs.readFileSync(path.join(process.cwd(), "src/app/api/payments/[id]/pay/route.ts"), "utf8");
+  assert.doesNotMatch(confirmRoute, /getActivePaymentOptions|PAYMENT_OUTAGE_MESSAGE/);
+  assert.match(confirmRoute, /PENDING_CONFIRMATION/);
+  assert.match(payRoute, /getActivePaymentOptions/);
+  assert.match(payRoute, /Ative um meio de pagamento/);
 });
 
 test("4. Módulo de Formulários — Anamnese Fixa, Protegida e Sempre em Primeiro Lugar", () => {

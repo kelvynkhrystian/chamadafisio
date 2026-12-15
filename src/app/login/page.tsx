@@ -11,7 +11,6 @@ import { BookingHeader } from "@/components/booking/booking-header";
 import { CHAMADA_FISIO, publicBrandName } from "@/lib/mariana-brand";
 import {
   LogIn,
-  UserCheck,
   Mail,
   Lock,
   Eye,
@@ -146,11 +145,7 @@ function LoginContent() {
         return;
       }
 
-      if (fromParam === "agendar") {
-        router.push("/agendar");
-      } else {
-        router.push(data.redirectTo || "/");
-      }
+      router.push(data.redirectTo || "/admin");
       router.refresh();
     } catch {
       setError("Erro de conexão com o servidor. Tente novamente.");
@@ -193,7 +188,6 @@ function LoginContent() {
     }
   };
 
-  const registerHref = fromParam ? `/cadastro?from=${fromParam}` : "/cadastro";
   const recoverPasswordHref = fromParam
     ? `/recuperar-senha?from=${fromParam}`
     : "/recuperar-senha";
@@ -245,7 +239,7 @@ function LoginContent() {
                   ? useRecoveryMode
                     ? `Digite um dos códigos de recuperação salvos para ${twoFactorEmail}`
                     : `Digite o código de 6 dígitos do aplicativo autenticador para ${twoFactorEmail}`
-                  : "Área de acesso seguro para pacientes e profissional de saúde"}
+                  : "Acesso administrativo do consultório"}
               </p>
             </div>
 
@@ -389,32 +383,10 @@ function LoginContent() {
             </form>
             )}
 
-            {/* Separador Visual */}
-            <div className="relative my-4">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-slate-200" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-white px-2.5 text-slate-600 font-semibold tracking-wide">
-                  Primeira vez aqui?
-                </span>
-              </div>
-            </div>
-
-            {/* Ação Secundária: Cadastro de Paciente */}
-            <div>
-              <Link
-                href={registerHref}
-                className="public-action inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--public-accent-border)] text-xs font-semibold text-[var(--primary-text,var(--primary))] transition-colors hover:bg-[var(--public-accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] sm:text-sm"
-              >
-                <UserCheck className="size-4" aria-hidden="true" />
-                Criar Cadastro de Paciente
-              </Link>
-            </div>
           </div>
 
           <p className="text-center text-xs text-slate-600 mt-6">
-            Ambiente em conformidade com as diretrizes do CFP e LGPD.
+            Acesso reservado à administração do consultório.
           </p>
         </div>
       </main>

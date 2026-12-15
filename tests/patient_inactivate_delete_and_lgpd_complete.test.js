@@ -52,20 +52,12 @@ test("1. Inativação e Exclusão de Paciente — Rotas de API e Regras de Negó
   );
 });
 
-test("2. Bloqueio de Login para Paciente Inativo", () => {
-  const loginRoute = fs.readFileSync(
-    path.join(process.cwd(), "src", "app", "api", "auth", "login", "route.ts"),
-    "utf8"
-  );
-
-  assert.ok(
-    loginRoute.includes("!patient.isActive"),
-    "Rota de login deve verificar isActive do paciente"
-  );
-  assert.ok(
-    loginRoute.includes("Conta inativa"),
-    "Deve retornar mensagem clara informando que a conta está inativa"
-  );
+test("2. Login exclusivo da conta administrativa", () => {
+  const login = fs.readFileSync(path.join(process.cwd(), "src/app/api/auth/login/route.ts"), "utf8");
+  const auth = fs.readFileSync(path.join(process.cwd(), "src/lib/auth.ts"), "utf8");
+  assert.match(login, /findAdminByEmailResilient/);
+  assert.doesNotMatch(login, /findPatientByEmailResilient|patient\.passwordHash/);
+  assert.match(auth, /payload.role !== "ADMIN"/);
 });
 
 test("3. Interface de Gerenciamento de Conta do Paciente (Inativar vs Apagar)", () => {

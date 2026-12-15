@@ -185,7 +185,7 @@ export default function AdminDocumentsPage() {
             Documentos & Arquivos
           </h1>
           <p className="text-sm text-[#737373] dark:text-[#A6A6A6] mt-0.5">
-            Gestão segura de documentos, relatórios em PDF e declarações compartilhadas com pacientes.
+            Gestão segura de documentos, relatórios em PDF e declarações vinculadas a pacientes.
           </p>
         </div>
 
@@ -219,7 +219,7 @@ export default function AdminDocumentsPage() {
           />
         </div>
 
-        <HorizontalSubnav aria-label="Categorias de documentos" activeValue={selectedCategory}>
+        <HorizontalSubnav fitMobile aria-label="Categorias de documentos" activeValue={selectedCategory}>
           {CATEGORIES.map((cat) => {
             const active = selectedCategory === cat.id;
             return (
@@ -407,7 +407,7 @@ export default function AdminDocumentsPage() {
           <p className="text-sm text-[#737373] dark:text-[#A6A6A6] mt-1.5 max-w-md leading-relaxed">
             {search || selectedCategory !== "ALL"
               ? "Nenhum arquivo corresponde aos filtros selecionados."
-              : "Os documentos em PDF e arquivos compartilhados com pacientes aparecerão centralizados aqui."}
+              : "Os documentos em PDF e arquivos internos vinculados aos pacientes aparecerão centralizados aqui."}
           </p>
           {(search || selectedCategory !== "ALL") && (
             <Button

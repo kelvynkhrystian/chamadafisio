@@ -79,7 +79,7 @@ export default async function RootLayout({
   const primary = palette?.primaryColor || palette?.buttonColor || MARIANA_PALETTE.primaryColor;
   const buttonBg = palette?.buttonColor || primary;
   const accessibleButtonBg = resolveAccessibleButtonBg(buttonBg, 4.6);
-  const accessiblePrimaryText = resolveAccessibleButtonBg(primary, 5.2);
+  const accessiblePrimaryText = resolveAccessibleButtonBg(primary, 8);
   const secondary = palette?.secondaryColor || MARIANA_PALETTE.secondaryColor;
   const accent = palette?.accentColor || MARIANA_PALETTE.accentColor;
   const bgColor = palette?.backgroundColor || MARIANA_PALETTE.backgroundColor;
@@ -95,17 +95,19 @@ export default async function RootLayout({
     :root {
       --primary: ${primary};
       --primary-text: ${accessiblePrimaryText};
+      --foreground: ${accessiblePrimaryText};
+      --primary-tint: color-mix(in srgb, ${primary} 8%, white);
       --primary-foreground: ${primaryForeground};
       --secondary: ${secondary};
       --accent: ${accent};
       --button-bg: ${accessibleButtonBg};
       --button-fg: ${buttonForeground};
       --button-secondary-bg: #ffffff;
-      --button-secondary-fg: ${accessibleButtonBg};
+      --button-secondary-fg: ${accessiblePrimaryText};
       --button-outline-bg: #ffffff;
-      --button-outline-fg: ${accessibleButtonBg};
+      --button-outline-fg: ${accessiblePrimaryText};
       --button-ghost-bg: transparent;
-      --button-ghost-fg: ${accessibleButtonBg};
+      --button-ghost-fg: ${accessiblePrimaryText};
       --ring: ${primary};
       --theme-bg: ${bgColor};
       --public-page-bg: ${resolveHeroBackgroundColor({ ...site, backgroundColor: bgColor })};
@@ -120,7 +122,11 @@ export default async function RootLayout({
       --color-text-muted: #737373;
       --color-border: #e5e5e5;
     }
+    [data-theme="light"], .minisite-root {
+      --foreground: ${accessiblePrimaryText};
+    }
     .dark, [data-theme="dark"] {
+      --foreground: #f5f5f5;
       --primary: ${darkAccentVivid};
       --primary-foreground: #ffffff;
       --button-bg: ${darkAccentSafe};

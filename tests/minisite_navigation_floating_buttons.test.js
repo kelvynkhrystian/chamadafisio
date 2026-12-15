@@ -124,9 +124,9 @@ test("4. MiniSiteHeader — Exibição do Primeiro Nome em Pílula Unificada e A
 
   // Redirecionamento por papel (Role-based routing)
   assert.strictEqual(
-    content.includes('user?.role === "ADMIN" ? "/admin" : "/paciente"'),
+    content.includes('const dashboardUrl = "/admin"'),
     true,
-    "Admin deve ser direcionado para /admin e Paciente para /paciente"
+    "O painel deve direcionar o administrador para /admin"
   );
 
   // Ação de logout integrada

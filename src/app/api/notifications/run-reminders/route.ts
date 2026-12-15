@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
         patient: {
           id: string;
           fullName: string;
-          email: string;
+          email: string | null;
         };
       }>
     ) => {
@@ -121,6 +121,7 @@ export async function POST(req: NextRequest) {
         where: {
           startAt: { gt: now, gte: in24hStart, lte: in24hEnd },
           status: "CONFIRMED",
+          publicRequest: false,
         },
         include: {
           patient: true,
@@ -131,6 +132,7 @@ export async function POST(req: NextRequest) {
         where: {
           startAt: { gt: now, gte: in2hStart, lte: in2hEnd },
           status: "CONFIRMED",
+          publicRequest: false,
         },
         include: {
           patient: true,

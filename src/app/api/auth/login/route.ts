@@ -4,9 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { AUTH_COOKIE_NAME, AUTH_SESSION_MAX_AGE, signToken, verifyPassword } from "@/lib/auth";
 import {
   findAdminByEmailResilient,
-  findPatientByEmailResilient,
   healAdminEncryption,
-  healPatientEncryption,
 } from "@/lib/auth-lookup";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { signTwoFactorChallengeToken } from "@/lib/two-factor";
@@ -157,123 +155,6 @@ export async function POST(req: NextRequest) {
           mustChangePassword: admin.mustChangePassword,
         },
         redirectTo: "/admin",
-      });
-
-      response.cookies.set({
-        name: AUTH_COOKIE_NAME,
-        value: token,
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        path: "/",
-        maxAge: AUTH_SESSION_MAX_AGE,
-      });
-
-      return response;
-    }
-
-    // 2. Tenta autenticar como PACIENTE (com fallback automático para registros legados/chave alternativa)
-    const patientLookup = await findPatientByEmailResilient(normalizedEmail);
-    const patient = patientLookup?.patient ?? null;
-
-    if (patient) {
-      if (!patient.isActive) {
-        return NextResponse.json(
-          { error: "Conta inativa. Entre em contato com o consultório." },
-          { status: 403 }
-        );
-      }
-
-      // Verifica bloqueio por tentativas excessivas do paciente
-      if (patient.lockedUntil && patient.lockedUntil > new Date()) {
-        const remainingMinutes = Math.ceil(
-          (patient.lockedUntil.getTime() - Date.now()) / (1000 * 60)
-        );
-        return NextResponse.json(
-          {
-            error: `Conta temporariamente bloqueada por excesso de tentativas. Tente novamente em ${remainingMinutes} minuto(s).`,
-          },
-          { status: 423 }
-        );
-      }
-
-      if (!patient.passwordHash) {
-        return NextResponse.json(
-          { error: "Credenciais incorretas." },
-          { status: 401 }
-        );
-      }
-
-      const isValid = await verifyPassword(password, patient.passwordHash);
-      if (!isValid) {
-        const newFailed = (patient.failedLogins || 0) + 1;
-        let lockedUntil = patient.lockedUntil;
-        if (newFailed >= 5) {
-          lockedUntil = new Date(Date.now() + 15 * 60 * 1000); // 15 minutos de bloqueio
-        }
-
-        await prisma.patient.update({
-          where: { id: patient.id },
-          data: { failedLogins: newFailed, lockedUntil },
-        });
-
-        // Registrar auditoria de falha
-        await prisma.auditLog.create({
-          data: {
-            userId: patient.id,
-            userRole: "PATIENT",
-            action: "LOGIN_FAILED",
-            resource: "Patient",
-            resourceId: patient.id,
-            ipAddress: clientIp,
-          },
-        });
-
-        return NextResponse.json(
-          { error: "Credenciais incorretas." },
-          { status: 401 }
-        );
-      }
-
-      // Login bem-sucedido: zera falhas e auto-migra criptografia se conta era legada
-      await prisma.patient.update({
-        where: { id: patient.id },
-        data: { failedLogins: 0, lockedUntil: null },
-      });
-      if (patientLookup?.needsReencrypt) {
-        await healPatientEncryption(patient);
-      }
-
-      // Registrar auditoria de sucesso
-      await prisma.auditLog.create({
-        data: {
-          userId: patient.id,
-          userRole: "PATIENT",
-          action: "LOGIN_SUCCESS",
-          resource: "Patient",
-          resourceId: patient.id,
-          ipAddress: clientIp,
-        },
-      });
-
-      const token = await signToken({
-        userId: patient.id,
-        email: patient.email,
-        name: patient.fullName,
-        role: "PATIENT",
-        mustChangePassword: patient.mustChangePassword,
-      });
-
-      const response = NextResponse.json({
-        success: true,
-        user: {
-          id: patient.id,
-          name: patient.fullName,
-          email: patient.email,
-          role: "PATIENT",
-          mustChangePassword: patient.mustChangePassword,
-        },
-        redirectTo: "/paciente",
       });
 
       response.cookies.set({

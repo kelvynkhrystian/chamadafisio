@@ -46,28 +46,23 @@ Na tabela **`AdminAccount`** (modelo Prisma `AdminAccount`).
 
 ### 3. Onde ficam os pacientes?
 Na tabela **`Patient`** (modelo Prisma `Patient`).
-- Cada pessoa que agenda uma consulta ou é cadastrada pelo profissional recebe uma linha nessa tabela.
+- Cada pedido do site cria uma ficha interna com nome e contatos opcionais. O e-mail é anulável e pode ser compartilhado entre fichas. WhatsApp ausente é armazenado como uma string vazia.
 - Se o paciente for menor de 18 anos (`isMinor = true`), os dados de seu responsável legal são salvos na tabela vinculada **`Guardian`**.
 - Tanto na ficha de cadastro quanto no novo agendamento do painel, o cadastro administrativo salva nome, CPF com 11 dígitos e telefone do responsável legal para menores.
 - **Arquivo de referência:** `src/app/admin/pacientes/page.tsx`, `src/lib/patients.ts`.
 
 ### 4. Onde ficam as senhas?
-As senhas em texto puro **nunca são armazenadas**. O que fica gravado no banco é o **hash criptográfico seguro gerado pelo algoritmo bcrypt (10 rounds)**:
-- Para o profissional: campo `passwordHash` na tabela `AdminAccount`, além dos campos opcionais de 2FA (`twoFactorEnabled`, `twoFactorSecret`, `twoFactorRecoveryCodes` criptografados em repouso e `twoFactorEnabledAt`).
-- Para o paciente: campo `passwordHash` na tabela `Patient`.
-- Para o primeiro acesso do paciente via agendamento público: pode existir temporariamente uma senha inicial no campo `tempPassword` até a definição da senha definitiva.
-- **Arquivo de referência:** `src/lib/auth.ts` (funções `hashPassword` e `verifyPassword`).
 
-### 5. Como identificar se uma conta é Admin ou Paciente?
-Pelo papel (*role*) associado:
-1. No login (`src/app/api/auth/login/route.ts`), o sistema busca primeiro na tabela `AdminAccount`. Se encontrar, define o papel como `ADMIN`. Se não encontrar, busca na tabela `Patient` e define como `PATIENT`.
-2. A sessão ativa na tabela **`Session`** possui a coluna **`userRole`**, cujo valor é `ADMIN` ou `PATIENT`.
-3. O token JWT assinado (`psi_auth_token`) contém a propriedade `role: "ADMIN" | "PATIENT"` em seu payload.
+A senha do administrador fica em `AdminAccount.passwordHash` como hash bcrypt. Novas fichas de pacientes são gravadas sem senha. Os campos de autenticação e as sessões históricas de pacientes seguem no esquema para compatibilidade com dados anteriores.
+
+### 5. Quem pode iniciar sessão?
+
+O login e a recuperação consultam `AdminAccount`. O token e o cookie administrativos têm validade de sete dias. O paciente usa links específicos para responder formulários, sem conta própria.
 
 ### 6. Onde ficam os agendamentos?
 Na tabela **`Appointment`** (modelo Prisma `Appointment`).
 - Cada linha representa uma consulta, com data/hora de início (`startAt`), término (`endAt`), modalidade (`modality`: `PRESENTIAL` ou `ONLINE`) e status (`status`: `PENDING_CONFIRMATION`, `CONFIRMED`, `COMPLETED`, `CANCELLED`, etc.). Reservas públicas repetidas com o mesmo token e horário reutilizam o `AppointmentHold` ativo.
-- Na criação de uma consulta avulsa com cobrança, `Appointment` e `Payment` são persistidos juntos. A cobrança de valor positivo que ainda não foi aprovada mantém o agendamento em `PENDING_CONFIRMATION`.
+- Pedidos do site têm `publicRequest = true` e começam em `PENDING_CONFIRMATION`, sem `Payment`. O envio do pedido consome o hold e grava o agendamento e o paciente na mesma transação. O administrador confirma o pedido e gera o checkout no painel quando necessário.
 - Se estiver no meio do processo de agendamento online, o horário fica temporariamente bloqueado na tabela **`AppointmentHold`** por 15 minutos.
 - **Arquivo de referência:** `src/lib/appointments.ts`, `src/app/admin/agenda/page.tsx`.
 
@@ -159,3 +154,9 @@ No PSI, a comunicação entre o banco e as telas do frontend segue um fluxo prev
 - `FormQuestion`: Guarda as perguntas ordenadas (`orderIndex`) com seus 9 tipos suportados e alternativas (`options` em JSON).
 - `PatientFormAssignment`: Registra a atribuição para um paciente específico com um `snapshot` imutável da estrutura do formulário no instante do envio, garantindo que edições posteriores no modelo não alterem respostas históricas.
 
+
+### Formulários e documentos internos
+
+`PatientFormAssignment` guarda o conteúdo congelado, o estado e as respostas. A URL é assinada para a atribuição e sua assinatura não é armazenada no banco. Um único envio válido passa o registro para `COMPLETED` de forma atômica. O administrador conserva acesso à ficha e ao PDF. Os vínculos em `StoredFileShare` são usados para localizar documentos na ficha interna e o download exige sessão administrativa.
+
+`Payment.adminCheckout` sinaliza links de pagamento gerados pelo administrador, que ficam fora da rotina legada de expiração automática em 30 minutos.

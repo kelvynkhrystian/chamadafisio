@@ -8,7 +8,7 @@ Este documento especifica o modelo relacional de dados do **PSI — Sistema de G
 
 1. **Separação de Ciclos de Vida:**
    - O status do agendamento (`AppointmentStatus`: `PENDING_CONFIRMATION`, `CONFIRMED`, `COMPLETED`, `CANCELLED`, `LATE_CANCELLED`, `NO_SHOW`) **não** é sobrecarregado com status financeiro ou de teleconsulta.
-   - A cobrança individual de valor positivo precisa estar aprovada para a consulta passar a `CONFIRMED`. A migração de conciliação registra os agendamentos legados corrigidos em `AuditLog` com a ação `APPOINTMENT_PAYMENT_STATUS_RECONCILED`.
+   - Em pedidos do site, `Appointment.publicRequest` exige confirmação do administrador e permite cobrança posterior. As consultas legadas com cobrança em aberto seguem a política de conciliação. A migração de conciliação registra os agendamentos legados corrigidos em `AuditLog` com a ação `APPOINTMENT_PAYMENT_STATUS_RECONCILED`.
    - `AppointmentHold` usa uma transação serializável para gravar a reserva pública. Novas tentativas com o mesmo token e intervalo recuperam o registro ativo com a expiração original.
    - O status do pagamento (`PaymentStatus`: `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `REFUNDED`) possui seu próprio ciclo de vida e histórico de tentativas (`PaymentAttempt`) e estornos (`Refund`).
    - A aceitação de pacotes (`PackageAcceptanceStatus`: `PROPOSED`, `ACCEPTED`, `REJECTED`, `EXPIRED`) e a presença do paciente são entidades distintas.
@@ -62,17 +62,18 @@ erDiagram
 
 ### 3.1 Autenticação e Administrador
 
-O token e o cookie de acesso do profissional e do paciente têm validade de sete dias.
+O token e o cookie de acesso administrativo têm validade de sete dias. Somente o administrador recebe uma sessão de acesso.
 - `AdminAccount`: Dados do profissional titular (`id`, `name`, `email`, `passwordHash`, `phone`, `crpCrm`, `mustChangePassword`, `twoFactorEnabled`, `twoFactorSecret`, `twoFactorRecoveryCodes`, `twoFactorEnabledAt`, `failedLogins`, `lockedUntil`, `createdAt`, `updatedAt`).
 - `Session`: Sessões ativas autenticadas (`id`, `token`, `userId`, `userRole`, `expiresAt`, `ipAddress`, `userAgent`).
 
 ### 3.2 Pacientes e Responsáveis
-- `Patient`: Cadastro completo do paciente (`id`, `fullName`, `email`, `passwordHash`, `phone`, `cpf`, `birthDate`, `isMinor`, `gender`, `address`, `emergencyContact`, `smsOptIn`, `smsOptInAt`, `isActive`, `createdAt`, `updatedAt`).
+- `Patient`: Cadastro interno do paciente (`id`, `fullName`, `email`, `passwordHash`, `phone`, `cpf`, `birthDate`, `isMinor`, `gender`, `address`, `emergencyContact`, `smsOptIn`, `smsOptInAt`, `isActive`, `createdAt`, `updatedAt`).
+- E-mail opcional de contato sem restrição de unicidade, WhatsApp opcional gravado como string vazia na ausência de número e campos de login conservados para compatibilidade histórica.
 - `Guardian`: Dados do responsável legal caso o paciente seja menor (`id`, `patientId`, `fullName`, `cpf`, `phone`, `email`, `relationship`).
 - O cadastro administrativo, inclusive o iniciado na agenda, exige nome, CPF de 11 dígitos e telefone para criar o vínculo `Guardian` de pacientes menores.
 - `PatientProfileChangeRequest`: Histórico de solicitações de alteração de dados sensíveis (`id`, `patientId`, `field`, `oldValue`, `newValue`, `status`, `reviewedAt`, `reviewedBy`).
 - `PatientEmailChangeToken`: Tokens temporários e criptografados (SHA-256) para validação autônoma e segura de troca de e-mail (`id`, `patientId`, `oldEmail`, `newEmail`, `tokenHash`, `expiresAt`, `usedAt`, `ipAddress`, `createdAt`).
-- `PatientRegistrationChallenge`: Desafio temporário do cadastro público por endereço normalizado, indexado pelo HMAC do e-mail. Armazena o HMAC do código, vencimento, limites e tentativas. O consumo e a criação do paciente são atômicos.
+- `PatientRegistrationChallenge`: Histórico de desafios do cadastro público descontinuado por endereço normalizado, indexado pelo HMAC do e-mail. Armazena o HMAC do código, vencimento, limites e tentativas. O consumo e a criação do paciente são atômicos.
 - `PatientRegistrationQuota`: Contadores temporários por IP e instalação para limitar o envio de códigos. As chaves usam HMAC. Desafios e quotas são excluídos da exportação, e a restauração invalida desafios pendentes no destino.
 - `ConsentAcceptance`: Aceite formal de termos e políticas LGPD (`id`, `patientId`, `policyType`, `policyVersion`, `ipAddress`, `acceptedAt`).
 
@@ -82,14 +83,15 @@ O token e o cookie de acesso do profissional e do paciente têm validade de sete
 - `AvailabilityException`: Exceções de horários e dias bloqueados (`id`, `date`, `startTime`, `endTime`, `isBlocked`, `reason`).
 
 ### 3.4 Agendamentos e Reservas
-- `Appointment`: Consultas registradas (`id`, `patientId`, `serviceId`, `packageId`, `startAt`, `endAt`, `modality`, `status`, `isAdminOverride`, `cancellationReason`, `cancelledAt`, `cancelledBy`, `isLateCancellation`, `noShowRecordedAt`, `meetingUrlSnapshot`, `createdAt`, `updatedAt`).
-- `AppointmentHold`: Bloqueios temporários de horários durante processo de checkout ou proposta de pacote (`id`, `holdToken`, `startAt`, `endAt`, `serviceId`, `patientId`, `packageId`, `expiresAt`, `createdAt`).
+- `Appointment`: Consultas registradas (`id`, `publicRequest`, `patientId`, `serviceId`, `packageId`, `startAt`, `endAt`, `modality`, `status`, `isAdminOverride`, `cancellationReason`, `cancelledAt`, `cancelledBy`, `isLateCancellation`, `noShowRecordedAt`, `meetingUrlSnapshot`, `createdAt`, `updatedAt`).
+- `AppointmentHold`: Bloqueios temporários de horários durante o pedido público ou proposta de pacote (`id`, `holdToken`, `startAt`, `endAt`, `serviceId`, `patientId`, `packageId`, `expiresAt`, `createdAt`).
 
 ### 3.5 Pacotes e Recorrências
 - `AppointmentPackage`: Pacotes fechados de consultas (`id`, `patientId`, `title`, `description`, `totalPriceCents`, `status` [PROPOSED/ACCEPTED/REJECTED/EXPIRED], `expiresAt`, `acceptedAt`, `createdAt`).
 
 ### 3.6 Financeiro e Pagamentos
-- `Payment`: Registro da cobrança (`id`, `appointmentId`, `packageId`, `patientId`, `amountCents`, `status` [PENDING/APPROVED/REJECTED/CANCELLED/REFUNDED], `method` [ONLINE_SIMULATED/IN_PERSON/WHATSAPP_ARRANGED/MERCADO_PAGO/ASAAS/PAGBANK/INFINITEPAY/PIX_DIRECT], `isSimulated`, `externalReference`, `gatewayProvider`, `gatewayPaymentId`, `gatewayStatus`, `pixQrCode`, `pixQrCodeBase64`, `checkoutUrl`, `confirmedAt`, `confirmedBy`).
+- `Payment`: Registro da cobrança (`id`, `adminCheckout`, `appointmentId`, `packageId`, `patientId`, `amountCents`, `status` [PENDING/APPROVED/REJECTED/CANCELLED/REFUNDED], `method` [ONLINE_SIMULATED/IN_PERSON/WHATSAPP_ARRANGED/MERCADO_PAGO/ASAAS/PAGBANK/INFINITEPAY/PIX_DIRECT], `isSimulated`, `externalReference`, `gatewayProvider`, `gatewayPaymentId`, `gatewayStatus`, `pixQrCode`, `pixQrCodeBase64`, `checkoutUrl`, `confirmedAt`, `confirmedBy`).
+- Links de checkout gerados pelo administrador têm `adminCheckout = true` e ficam fora da rotina de expiração automática legada.
 - `PaymentAttempt`: Histórico de tentativas do gateway simulado ou real (`id`, `paymentId`, `amountCents`, `rawStatus`, `rawResponse`, `createdAt`).
 - `Refund`: Registro de estornos totais ou parciais (`id`, `paymentId`, `amountCents`, `reason`, `refundedAt`, `refundedBy`).
 - `GatewayConfiguration`: Configurações independentes de provedores de pagamento criptografadas em repouso (`MERCADO_PAGO`, `ASAAS`, `PAGBANK` / PagSeguro, `INFINITEPAY`, `PIX_DIRECT` Taxa 0% via BR Code EMVCo e `IN_PERSON`).
@@ -98,10 +100,11 @@ O token e o cookie de acesso do profissional e do paciente têm validade de sete
 ### 3.7 Módulo Clínico
 - `AnamnesisTemplate`: Formulários de anamnese configuráveis (`id`, `title`, `description`, `version`, `fieldsJson`, `isActive`).
 - `AnamnesisSubmission`: Respostas preenchidas pelo paciente (`id`, `templateId`, `patientId`, `answersJson`, `status` [PENDING_REVIEW/APPROVED/REVISION_REQUESTED], `reviewedAt`, `notes`).
+- `PatientFormAssignment`: Conteúdo congelado e respostas de formulário. A página externa usa assinatura vinculada à atribuição. Uma atualização condicional registra a primeira resposta válida e impede novos envios.
 - `ClinicalRecord`: Prontuário eletrônico da sessão (`id`, `appointmentId`, `patientId`, `sessionDate`, `noteRichText`, `moodRating` [1-10], `createdAt`, `updatedAt`).
 - `ClinicalRecordRevision`: Histórico de revisões e auditoria do prontuário (`id`, `recordId`, `contentSnapshot`, `revisedAt`, `revisedBy`).
 - `StoredFile`: Arquivos privados armazenados em disco (`id`, `title`, `description`, `originalName`, `storedFileName`, `mimeType`, `sizeBytes`, `category`, `uploadedBy`, `createdAt`).
-- `StoredFileShare`: Permissões de visualização/download pelo paciente com expiração e revogação (`id`, `fileId`, `patientId`, `canDownload`, `expiresAt`, `revokedAt`, `sharedAt`).
+- `StoredFileShare`: Vínculo de arquivo privado com a ficha interna, mantendo campos históricos de permissão (`id`, `fileId`, `patientId`, `canDownload`, `expiresAt`, `revokedAt`, `sharedAt`).
 
 ### 3.8 Comunicação, Configuração e Auditoria
 

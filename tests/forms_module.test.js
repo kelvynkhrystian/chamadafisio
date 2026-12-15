@@ -118,10 +118,8 @@ test("Módulo de Formulários — 2. Ciclo de Vida no Banco de Dados (CRUD, Vers
 
   try {
     // 1. Paciente de teste
-    testPatient = await prisma.patient.upsert({
-      where: { email: "teste_unitario_forms@psi.local" },
-      update: {},
-      create: {
+    testPatient = await prisma.patient.create({
+      data: {
         fullName: "Paciente Teste Forms",
         email: "teste_unitario_forms@psi.local",
         phone: "11999998888",

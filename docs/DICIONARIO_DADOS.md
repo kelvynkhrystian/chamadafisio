@@ -212,7 +212,7 @@ erDiagram
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `id` | `String` (cuid) | Sim | `cuid()` | Identificador único do paciente | `"cly78a02x000108l0h8a9bc12"` |
 | `fullName` | `String` | Sim | Nenhum | Nome civil completo do paciente | `"Mariana Souza"` |
-| `email` | `String` | Sim | Nenhum | E-mail único utilizado para login e notificações | `"mariana.souza@email.com"` |
+| `email` | `String?` | Não | `null` | Contato opcional. Fichas diferentes podem usar o mesmo endereço. | `"mariana.souza@email.com"` |
 | `passwordHash` | `String?` | Não | `null` | Hash bcrypt da senha (nulo antes do primeiro acesso) | `"$2a$10$7s9a8b..."` |
 | `mustChangePassword` | `Boolean` | Sim | `false` | Exige troca obrigatória de senha no próximo login | `true` |
 | `failedLogins` | `Int` | Sim | `0` | Contador de tentativas consecutivas de login incorretas | `0` |
@@ -612,6 +612,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 | `endAt` | `DateTime` | Sim | Nenhum | Término da consulta em UTC | `2026-11-10T14:50:00.000Z` |
 | `modality` | `Modality` (Enum)| Sim | Nenhum | Modalidade da consulta: `PRESENTIAL` ou `ONLINE` | `ONLINE` |
 | `status` | `AppointmentStatus` | Sim | `CONFIRMED`| Status: `PENDING_CONFIRMATION`, `CONFIRMED`, `COMPLETED`, `CANCELLED`, `LATE_CANCELLED`, `NO_SHOW` | `CONFIRMED` |
+| `publicRequest` | `Boolean` | Sim | `false` | Pedido do site, sujeito ao aceite administrativo antes da confirmação. | `true` |
 | `isAdminOverride` | `Boolean` | Sim | `false` | Indica se o horário foi forçado pelo admin sobrepondo regras normais | `false` |
 | `cancellationReason` | `String?` (Text)| Não | `null` | Justificativa fornecida para o cancelamento | `null` |
 | `cancelledAt` | `DateTime?` | Não | `null` | Timestamp UTC do cancelamento | `null` |
@@ -723,6 +724,7 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 | `status` | `PaymentStatus` | Sim | `PENDING` | `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`, `REFUNDED` | `PENDING` |
 | `method` | `PaymentMethod` | Sim | `ONLINE_SIMULATED`| Método: `ONLINE_SIMULATED`, `IN_PERSON`, `WHATSAPP_ARRANGED`, `MERCADO_PAGO`, `ASAAS`, `PAGBANK`, `PIX`, `CREDIT_CARD` | `MERCADO_PAGO` |
 | `isSimulated` | `Boolean` | Sim | `true` | Indica se o pagamento ocorreu via simulador interno ou gateway real | `false` |
+| `adminCheckout` | `Boolean` | Sim | `false` | Checkout iniciado pelo administrador, fora da expiração automática de 30 minutos. | `true` |
 | `gatewayProvider` | `String?` | Não | `null` | Identificador do provedor externo: `"MERCADO_PAGO"`, `"ASAAS"`, `"PAGBANK"`, `"IN_PERSON"` | `"MERCADO_PAGO"` |
 | `gatewayPaymentId` | `String?` | Não | `null` | Identificador da transação retornado pela API do gateway | `"pay_98120348"` |
 | `gatewayStatus` | `String?` | Não | `null` | Status bruto original retornado pelo provedor | `"approved"` |
@@ -1565,6 +1567,9 @@ Mantém os limites temporários de envio por origem e instalação. Os contadore
 ---
 
 ### 3.37 Modelo: `PatientFormAssignment`
+
+O link público usa assinatura associada ao ID da atribuição. A primeira resposta válida altera o status para `COMPLETED` em uma atualização condicional. Respostas e PDF ficam acessíveis no painel administrativo.
+
 
 #### A. Identificação
 - **Modelo Prisma:** `PatientFormAssignment`

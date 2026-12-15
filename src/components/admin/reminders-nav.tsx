@@ -10,7 +10,7 @@ const items = [
 
 export function RemindersNav({ active }: { active: (typeof items)[number]["key"] }) {
   return (
-    <HorizontalSubnav role="navigation" aria-label="Seções de lembretes" activeValue={active} className="font-heading font-semibold">
+    <HorizontalSubnav fitMobile role="navigation" aria-label="Seções de lembretes" activeValue={active} className="font-heading font-semibold">
       {items.map(({ key, href, label, icon: Icon }) => (
         <Link key={key} href={href} aria-current={key === active ? "page" : undefined}
           className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 transition-colors ${key === active

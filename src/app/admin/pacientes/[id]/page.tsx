@@ -35,15 +35,12 @@ import {
   DollarSign,
   FolderLock,
   ClipboardList,
-  AlertTriangle,
   CheckCircle,
   XCircle,
   ShieldCheck,
-  Video,
   Plus,
   Pencil,
   History,
-  Share2,
   Sparkles,
   Lock,
   Download,
@@ -51,10 +48,8 @@ import {
   Trash2,
   RotateCcw,
   Archive,
-  Clock,
   Upload,
   FileCheck2,
-  HelpCircle,
 } from "pulsoicon-react";
 
 interface ClinicalRecordItem {
@@ -263,7 +258,6 @@ export default function AdminPatientDetailPage({
   const [docTitle, setDocTitle] = useState("");
   const [docDescription, setDocDescription] = useState("");
   const [docFile, setDocFile] = useState<File | null>(null);
-  const [docShareDays, setDocShareDays] = useState("30");
   const [isUploadingDoc, setIsUploadingDoc] = useState(false);
 
   // Reset de etapas ao abrir os modais progressivos
@@ -287,8 +281,6 @@ export default function AdminPatientDetailPage({
   const [selectedSubmission, setSelectedSubmission] = useState<AnamnesisSubmitItem | null>(null);
 
   // Modal Confirmação de Reset de Anamnese (Task 6)
-  const [isResetAnamnesisModalOpen, setIsResetAnamnesisModalOpen] = useState(false);
-  const [isResettingAnamnesis, setIsResettingAnamnesis] = useState(false);
 
   const fetchPatient = () => {
     setIsLoading(true);
@@ -384,7 +376,7 @@ export default function AdminPatientDetailPage({
       }
 
       setIsAssignFormModalOpen(false);
-      const okMsg = "Formulário atribuído e notificação gerada com sucesso!";
+      const okMsg = "Link criado. Use “Copiar link” para enviá-lo ao paciente.";
       setStatusMessage(okMsg);
       toast.success(okMsg);
       fetchFormAssignments();
@@ -395,19 +387,13 @@ export default function AdminPatientDetailPage({
     }
   };
 
-  const handleResendFormNotification = async (assignmentId: string) => {
+  const handleCopyFormLink = async (responsePath: string) => {
+    const url = new URL(responsePath, window.location.origin).toString();
     try {
-      const res = await fetch(`/api/admin/forms/assignments/${assignmentId}/resend`, {
-        method: "POST",
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Erro ao reenviar notificação.");
-      const okMsg = "Lembrete do formulário reenviado com sucesso para o paciente.";
-      setStatusMessage(okMsg);
-      toast.success(okMsg);
-      fetchFormAssignments();
-    } catch (err: any) {
-      toast.error(err.message || "Erro ao reenviar notificação.");
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copiado. Envie pelo WhatsApp quando quiser.");
+    } catch {
+      window.prompt("Copie o link do formulário", url);
     }
   };
 
@@ -415,7 +401,7 @@ export default function AdminPatientDetailPage({
     const ok = await confirm({
       title: "Cancelar envio de formulário?",
       description:
-        "O paciente não poderá mais responder este formulário atribuído e o convite será removido da fila dele.",
+        "O link deste formulário deixará de aceitar respostas.",
       confirmLabel: "Cancelar envio",
       variant: "danger",
     });
@@ -457,8 +443,8 @@ export default function AdminPatientDetailPage({
     const ok = await confirm({
       title: isDeactivating ? "Desativar paciente?" : "Reativar paciente?",
       description: isDeactivating
-        ? "O paciente perderá acesso ao portal e novos agendamentos serão bloqueados."
-        : "O paciente voltará a ter acesso ativo ao portal e poderá realizar agendamentos.",
+        ? "O cadastro sai da lista de pacientes ativos e os formulários pendentes ficam indisponíveis."
+        : "O cadastro volta à lista de pacientes ativos.",
       details:
         "O prontuário clínico permanecerá preservado em observância às exigências do Conselho Federal de Psicologia / Medicina.",
       confirmLabel: isDeactivating ? "Desativar paciente" : "Reativar paciente",
@@ -735,7 +721,6 @@ export default function AdminPatientDetailPage({
       formData.append("patientId", id);
       if (docTitle.trim()) formData.append("title", docTitle.trim());
       if (docDescription.trim()) formData.append("description", docDescription.trim());
-      formData.append("shareDays", docShareDays);
       formData.append("category", "PATIENT_DOCUMENT");
 
       const res = await fetch("/api/files/upload", {
@@ -754,109 +739,13 @@ export default function AdminPatientDetailPage({
       setDocFile(null);
       setDocTitle("");
       setDocDescription("");
-      setDocShareDays("30");
       setIsUploadingDoc(false);
-      setStatusMessage("Documento enviado e liberado para o paciente com sucesso.");
+      setStatusMessage("Documento arquivado com sucesso.");
       fetchPatient();
     } catch {
       setErrorMessage("Erro de rede ao enviar documento.");
       setIsUploadingDoc(false);
     }
-  };
-
-  // Revogar Acesso a Documento (Task 3)
-  const handleRevokeShare = async (shareId: string) => {
-    const ok = await confirm({
-      title: "Revogar acesso ao documento?",
-      description:
-        "O paciente não poderá mais visualizar nem baixar este arquivo pelo portal até que o acesso seja reativado.",
-      confirmLabel: "Revogar acesso",
-      variant: "danger",
-    });
-    if (!ok) return;
-
-    try {
-      const res = await fetch(`/api/files/shares/${shareId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "REVOKE" }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        const msg = data.error || "Erro ao revogar acesso ao documento.";
-        setErrorMessage(msg);
-        toast.error(msg);
-        return;
-      }
-
-      const okMsg = "Acesso do paciente ao documento revogado com sucesso.";
-      setStatusMessage(okMsg);
-      toast.success(okMsg);
-      fetchPatient();
-    } catch {
-      const msg = "Erro ao comunicar com o servidor.";
-      setErrorMessage(msg);
-      toast.error(msg);
-    }
-  };
-
-  // Reativar Acesso a Documento (Task 3)
-  const handleReactivateShare = async (shareId: string) => {
-    try {
-      const res = await fetch(`/api/files/shares/${shareId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "REACTIVATE", days: 30 }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMessage(data.error || "Erro ao reativar acesso.");
-        return;
-      }
-
-      setStatusMessage("Acesso do paciente reativado por mais 30 dias com sucesso.");
-      fetchPatient();
-    } catch {
-      setErrorMessage("Erro ao reativar documento.");
-    }
-  };
-
-  // Solicitar Novo Preenchimento de Anamnese (Task 6)
-  const handleConfirmResetAnamnesis = async () => {
-    setIsResettingAnamnesis(true);
-    setErrorMessage(null);
-
-    try {
-      const res = await fetch(`/api/admin/patients/${id}/anamnesis-reset`, {
-        method: "POST",
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMessage(data.error || "Erro ao solicitar novo preenchimento.");
-        setIsResettingAnamnesis(false);
-        return;
-      }
-
-      setIsResetAnamnesisModalOpen(false);
-      setIsResettingAnamnesis(false);
-      setStatusMessage("Novo preenchimento solicitado com sucesso. A ficha anterior foi arquivada e o formulário reaberto para o paciente.");
-      fetchPatient();
-    } catch {
-      setErrorMessage("Erro de rede ao solicitar nova anamnese.");
-      setIsResettingAnamnesis(false);
-    }
-  };
-
-  // Cálculo Dinâmico de Expiração para Preview
-  const getCalculatedExpirationText = (daysStr: string) => {
-    const days = parseInt(daysStr, 10);
-    if (days <= 0) return "Acesso permanente (sem data de expiração)";
-    const d = new Date();
-    d.setDate(d.getDate() + days);
-    return `Válido até ${d.toLocaleDateString("pt-BR")} às ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} (${days} dias)`;
   };
 
   const getAnamnesisStatusBadge = (status: string) => {
@@ -881,7 +770,6 @@ export default function AdminPatientDetailPage({
   }
 
   const pendingChanges = patient.profileChanges.filter((c) => c.status === "PENDING");
-  const hasActiveAnamnesis = patient.anamnesisSubmits.some((s) => s.status === "PENDING_REVIEW" || s.status === "APPROVED");
 
   return (
     <div className="space-y-6">
@@ -1242,17 +1130,6 @@ export default function AdminPatientDetailPage({
                 Histórico de questionários enviados e respostas submetidas pelo paciente
               </CardDescription>
             </div>
-            {hasActiveAnamnesis && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full sm:w-auto gap-1.5 text-xs text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-600/40 hover:bg-amber-50 dark:hover:bg-amber-950/40 cursor-pointer"
-                onClick={() => setIsResetAnamnesisModalOpen(true)}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>Solicitar novo preenchimento</span>
-              </Button>
-            )}
           </CardHeader>
           <CardContent className="pt-6">
             {patient.anamnesisSubmits.length > 0 ? (
@@ -1307,7 +1184,7 @@ export default function AdminPatientDetailPage({
                   Nenhuma anamnese preenchida até o momento.
                 </p>
                 <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
-                  Quando o paciente responder à ficha de anamnese na Área do Paciente, ela aparecerá aqui para sua revisão.
+                  As fichas antigas ficam disponíveis aqui. Para novos envios, use a aba Formulários.
                 </p>
               </div>
             )}
@@ -1368,7 +1245,7 @@ export default function AdminPatientDetailPage({
                 <span>Documentos e Atestados do Paciente</span>
               </CardTitle>
               <CardDescription className="text-xs">
-                Arquivos emitidos e compartilhados com <strong>{patient.fullName}</strong> com validade controlada
+                Arquivos vinculados ao cadastro de <strong>{patient.fullName}</strong> para uso interno
               </CardDescription>
             </div>
             <Button
@@ -1385,11 +1262,6 @@ export default function AdminPatientDetailPage({
             {patient.fileShares.length > 0 ? (
               <div className="space-y-3">
                 {patient.fileShares.map((share) => {
-                  const now = new Date();
-                  const isExpired = share.expiresAt ? new Date(share.expiresAt) < now : false;
-                  const isRevoked = !share.canDownload || !!share.revokedAt;
-                  const isLiberado = !isRevoked && !isExpired;
-
                   return (
                     <div
                       key={share.id}
@@ -1404,15 +1276,6 @@ export default function AdminPatientDetailPage({
                             ({share.file.originalName})
                           </span>
 
-                          {isLiberado ? (
-                            <Badge variant="success">Liberado</Badge>
-                          ) : isRevoked ? (
-                            <Badge variant="outline" className="border-amber-400 text-amber-700 dark:text-amber-300">
-                              Acesso revogado
-                            </Badge>
-                          ) : (
-                            <Badge variant="destructive">Expirado</Badge>
-                          )}
                         </div>
 
                         {share.file.description && (
@@ -1422,15 +1285,9 @@ export default function AdminPatientDetailPage({
                         )}
 
                         <div className="text-[#737373] dark:text-[#A6A6A6] text-[11px] flex flex-wrap items-center gap-2 pt-0.5">
-                          <span>Liberado em {formatDate(share.sharedAt)}</span>
+                          <span>Arquivado em {formatDate(share.sharedAt)}</span>
                           <span>•</span>
                           <span>Tamanho: {(share.file.sizeBytes / 1024).toFixed(1)} KB</span>
-                          <span>•</span>
-                          <span>
-                            {share.expiresAt
-                              ? `Expira em: ${formatDate(share.expiresAt)}`
-                              : "Sem expiração (Acesso permanente)"}
-                          </span>
                         </div>
                       </div>
 
@@ -1454,26 +1311,6 @@ export default function AdminPatientDetailPage({
                           </Button>
                         </a>
 
-                        {isLiberado ? (
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            className="w-full sm:w-auto h-8 sm:h-7 text-xs cursor-pointer"
-                            onClick={() => handleRevokeShare(share.id)}
-                          >
-                            Revogar acesso
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="w-full sm:w-auto h-8 sm:h-7 text-xs text-[var(--button-outline-fg,var(--primary))] border-[var(--primary)]/30 hover:bg-[var(--primary)]/10 cursor-pointer"
-                            onClick={() => handleReactivateShare(share.id)}
-                          >
-                            Reativar (+30d)
-                          </Button>
-                        )}
-
                         <Button
                           variant="destructive"
                           size="sm"
@@ -1494,10 +1331,10 @@ export default function AdminPatientDetailPage({
                 <FolderLock className="h-8 w-8 mx-auto text-[#737373] dark:text-[#A6A6A6]" />
                 <div>
                   <p className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                    Nenhum documento compartilhado com este paciente.
+                    Nenhum documento arquivado nesta ficha.
                   </p>
                   <p className="text-xs text-[#737373] dark:text-[#A6A6A6] mt-1">
-                    Utilize o botão acima para enviar relatórios, atestados ou declarações diretamente para a Área do Paciente.
+                    Arquive relatórios, atestados e declarações nesta ficha.
                   </p>
                 </div>
                 <Button
@@ -1652,16 +1489,16 @@ export default function AdminPatientDetailPage({
                           </>
                         )}
 
-                        {(isPending || isInProgress || isExpired) && (
+                        {a.responsePath && (
                           <Button
                             variant="outline"
                             size="sm"
                             className="h-8 sm:h-7 text-xs gap-1 cursor-pointer"
-                            onClick={() => handleResendFormNotification(a.id)}
-                            title="Reenviar notificação de lembrete"
+                            onClick={() => handleCopyFormLink(a.responsePath)}
+                            title="Copiar link de resposta única"
                           >
                             <RotateCcw className="h-3 w-3" />
-                            <span>Reenviar Notificação</span>
+                            <span>Copiar link</span>
                           </Button>
                         )}
 
@@ -1700,7 +1537,7 @@ export default function AdminPatientDetailPage({
                     Nenhum formulário atribuído a este paciente.
                   </p>
                   <p className="text-xs text-[#737373] dark:text-[#A6A6A6] mt-1">
-                    Atribua questionários de avaliação para que o paciente responda diretamente pela sua Área do Paciente.
+                    Gere um link de resposta única para enviar o questionário ao paciente.
                   </p>
                 </div>
                 <Button
@@ -2312,30 +2149,6 @@ export default function AdminPatientDetailPage({
                 </div>
               )}
 
-              <div className="space-y-1.5">
-                <label className="font-semibold text-[#404040] dark:text-[#E5E5E5] block">
-                  Prazo de Expiração do Acesso
-                </label>
-                <select
-                  className="flex h-10 w-full rounded-xl border border-[#E5E5E5] dark:border-[#333333] bg-white dark:bg-[#141414] px-3.5 py-2 text-xs text-[#171717] dark:text-[#F5F5F5] outline-none focus:ring-2 focus:ring-[var(--primary)]/30 focus:border-[var(--primary)] transition-all shadow-2xs cursor-pointer"
-                  value={docShareDays}
-                  onChange={(e) => setDocShareDays(e.target.value)}
-                >
-                  <option value="15">15 dias</option>
-                  <option value="30">30 dias (Padrão)</option>
-                  <option value="60">60 dias</option>
-                  <option value="90">90 dias</option>
-                  <option value="0">Sem expiração (Acesso permanente)</option>
-                </select>
-              </div>
-
-              <div className="p-3.5 bg-[var(--primary)]/10 border border-[var(--primary)]/20 rounded-xl text-[#171717] dark:text-[#F5F5F5] text-xs flex items-center gap-2">
-                <Clock className="h-4 w-4 shrink-0 text-[var(--primary)]" />
-                <span>
-                  <strong>Previsão de vigência:</strong> {getCalculatedExpirationText(docShareDays)}
-                </span>
-              </div>
-
               <div className="grid grid-cols-2 sm:flex sm:justify-between gap-2.5 pt-4 border-t border-[#E5E5E5] dark:border-[#333333]">
                 <Button
                   type="button"
@@ -2353,7 +2166,7 @@ export default function AdminPatientDetailPage({
                   className="w-full sm:w-auto bg-[var(--button-bg,var(--primary))] hover:brightness-105 text-white cursor-pointer"
                   disabled={isUploadingDoc || !docFile}
                 >
-                  {isUploadingDoc ? "Enviando..." : "Enviar ao Paciente"}
+                  {isUploadingDoc ? "Enviando..." : "Arquivar documento"}
                 </Button>
               </div>
             </div>
@@ -2465,51 +2278,6 @@ export default function AdminPatientDetailPage({
               }}
             >
               Fechar
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* MODAL 6: CONFIRMAÇÃO DE RESET DE ANAMNESE (TASK 6) */}
-      <Modal
-        isOpen={isResetAnamnesisModalOpen}
-        onClose={() => setIsResetAnamnesisModalOpen(false)}
-        title="Solicitar Novo Preenchimento de Anamnese"
-        description="Reabrir formulário de anamnese para o paciente."
-        maxWidth="md"
-      >
-        <div className="space-y-4 text-xs">
-          <div className="p-3.5 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-amber-900 dark:text-amber-200 space-y-2">
-            <div className="flex items-center gap-2 font-bold">
-              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-              <span>Atenção: Ação Administrativa Controlada</span>
-            </div>
-            <p>
-              Você deseja solicitar que este paciente preencha uma nova ficha de anamnese? A ficha anterior será invalidada para uso ativo e preservada no histórico administrativo.
-            </p>
-            <p className="text-[11px] text-amber-800 dark:text-amber-300">
-              O paciente receberá uma notificação em seu painel e o formulário em branco será liberado na aba de anamnese dele.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 sm:flex sm:justify-end gap-2 pt-2 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsResetAnamnesisModalOpen(false)}
-              className="w-full sm:w-auto"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              className="w-full sm:w-auto bg-amber-600 hover:bg-amber-700 text-white cursor-pointer"
-              disabled={isResettingAnamnesis}
-              onClick={handleConfirmResetAnamnesis}
-            >
-              {isResettingAnamnesis ? "Solicitando..." : "Confirmar Solicitação"}
             </Button>
           </div>
         </div>
@@ -2646,7 +2414,7 @@ export default function AdminPatientDetailPage({
                         <Badge variant="warning" className="text-[10px]">Preserva Prontuários</Badge>
                       </div>
                       <p className="text-[11px] text-[#525252] dark:text-[#BDBDBD] mt-1 leading-relaxed">
-                        Bloqueia acesso e oculta da lista ativa, mantendo prontuários protegidos (guarda legal CFP/CFM).
+                        Oculta da lista ativa, mantendo prontuários protegidos (guarda legal CFP/CFM).
                       </p>
                     </button>
 
@@ -2794,7 +2562,7 @@ export default function AdminPatientDetailPage({
       >
         <div className="space-y-4">
           <p className="text-xs text-[#737373] dark:text-[#A6A6A6]">
-            Selecione um questionário publicado. O paciente receberá uma notificação na sua área e poderá responder diretamente pela plataforma.
+            Selecione um questionário publicado para gerar um link de resposta única.
           </p>
 
           <div className="space-y-1.5">

@@ -111,7 +111,7 @@ model AdminAccount {
 model Patient {
   id                 String     @id @default(cuid())
   fullName           String     @db.Text
-  email              String     @unique @db.VarChar(512)
+  email              String?    @db.VarChar(512)
   passwordHash       String?    @db.Text
   mustChangePassword Boolean    @default(false)
   failedLogins       Int        @default(0)
@@ -294,6 +294,7 @@ model AvailabilityException {
 }
 
 model Appointment {
+  publicRequest Boolean @default(false)
   id                 String            @id @default(cuid())
   patientId          String
   patient            Patient           @relation(fields: [patientId], references: [id])
@@ -365,6 +366,7 @@ model AppointmentPackage {
 }
 
 model Payment {
+  adminCheckout Boolean @default(false)
   id                 String         @id @default(cuid())
   appointmentId      String?        @unique
   appointment        Appointment?   @relation(fields: [appointmentId], references: [id], onDelete: SetNull)

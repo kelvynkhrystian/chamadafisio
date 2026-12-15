@@ -13,6 +13,7 @@ export async function confirmAppointmentAfterPayment(tx: Prisma.TransactionClien
     where: {
       id: appointmentId,
       status: "PENDING_CONFIRMATION",
+      publicRequest: false,
       service: { confirmationPolicy: { in: ["AUTOMATIC", "UPON_PAYMENT"] } },
     },
     data: { status: "CONFIRMED" },

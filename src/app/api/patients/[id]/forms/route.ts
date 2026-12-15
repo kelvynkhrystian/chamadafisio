@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
+import { formResponsePath } from "@/lib/form-response";
 
 const assignFormSchema = z.object({
   templateId: z.string().min(1, "O modelo de formulário é obrigatório."),
@@ -43,7 +44,7 @@ export async function GET(
 
     // Atualiza automaticamente itens expirados se necessário
     const now = new Date();
-    const formatted = assignments.map((a) => {
+    const formatted = await Promise.all(assignments.map(async (a) => {
       let currentStatus = a.status;
       if (
         (currentStatus === "PENDING" || currentStatus === "IN_PROGRESS") &&
@@ -62,6 +63,7 @@ export async function GET(
 
       return {
         id: a.id,
+        responsePath: currentStatus === "PENDING" || currentStatus === "IN_PROGRESS" ? await formResponsePath(a.id) : null,
         patientId: a.patientId,
         templateId: a.templateId,
         formTitle: snapshot?.title || a.template?.title || "Formulário",
@@ -76,9 +78,9 @@ export async function GET(
         totalQuestions: questionsCount,
         answeredQuestions: answeredCount,
       };
-    });
+    }));
 
-    return NextResponse.json({ assignments: formatted });
+    return NextResponse.json({ assignments: formatted }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error: any) {
     if (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN") {
       return NextResponse.json({ error: "Acesso não autorizado." }, { status: 403 });
@@ -170,20 +172,6 @@ export async function POST(
       },
     });
 
-    // Cria notificação interna para o paciente
-    await prisma.notification.create({
-      data: {
-        recipientId: patient.id,
-        recipientRole: "PATIENT",
-        eventType: "FORM_ASSIGNED",
-        title: "Novo formulário atribuído",
-        message: `Você tem um novo formulário para preencher: "${template.title}". Acesse sua área do paciente para responder.`,
-        targetUrl: `/paciente/formularios/${assignment.id}`,
-        relatedEntityType: "FORM_ASSIGNMENT",
-        relatedEntityId: assignment.id,
-      },
-    });
-
     // Registra no AuditLog
     await prisma.auditLog.create({
       data: {
@@ -205,7 +193,8 @@ export async function POST(
     return NextResponse.json({
       message: "Formulário atribuído com sucesso.",
       assignmentId: assignment.id,
-    }, { status: 201 });
+      responsePath: await formResponsePath(assignment.id),
+    }, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   } catch (error: any) {
     if (error.message === "UNAUTHORIZED" || error.message === "FORBIDDEN") {
       return NextResponse.json({ error: "Acesso não autorizado." }, { status: 403 });

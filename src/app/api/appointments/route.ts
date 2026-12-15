@@ -1,3 +1,4 @@
+import { meetingInvitePath } from "@/lib/meeting-invite";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -132,9 +133,9 @@ export async function GET(req: NextRequest) {
       rescheduleHistoryMap.set(log.resourceId, list);
     }
 
-    const enriched = appointments.map((appt) => ({
+    const enriched = await Promise.all(appointments.map(async (appt) => ({
       ...appt,
-      status: appt.status === "CONFIRMED" && isAppointmentPaymentOutstanding(appt.payment)
+      status: !appt.publicRequest && appt.status === "CONFIRMED" && isAppointmentPaymentOutstanding(appt.payment)
         ? "PENDING_CONFIRMATION" : appt.status,
       // TASK 3: Para agendamentos presenciais, NUNCA expõe link de sala virtual
       meetingUrlSnapshot:
@@ -142,14 +143,19 @@ export async function GET(req: NextRequest) {
           ? null
           : resolveMeetingEntryHref(appt.meetingUrlSnapshot, appt.videoMeeting?.psiEntryToken),
       ...(session.role === "ADMIN"
-        ? { rescheduleHistory: rescheduleHistoryMap.get(appt.id) || [] }
+        ? {
+            rescheduleHistory: rescheduleHistoryMap.get(appt.id) || [],
+            guestMeetingPath: appt.status === "CONFIRMED" && appt.modality === "ONLINE" && appt.videoMeeting?.psiEntryToken
+              ? await meetingInvitePath(appt.videoMeeting.psiEntryToken)
+              : null,
+          }
         : {}),
       establishment: {
         name: site?.clinicName || "Chamada PSI",
         address: site?.address || null,
         professionalName: profile?.fullName || "Dr(a). Profissional PSI",
       },
-    }));
+    })));
 
     return NextResponse.json(status ? enriched.filter((appt) => appt.status === status) : enriched);
   } catch (error: unknown) {

@@ -199,6 +199,7 @@ export default function AdminLayout({
   const { sidebarOpen, setSidebarOpen, menuTriggerRef, menuCloseRef } = usePortalMobileMenu();
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
+  const [menuQuery, setMenuQuery] = useState("");
   const [commandActiveIdx, setCommandActiveIdx] = useState(0);
 
   // Atalho global Ctrl+K / Cmd+K (Lei de Hick + Lei de Miller)
@@ -217,15 +218,20 @@ export default function AdminLayout({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const filteredCommands = (() => {
-    const q = normalizeSearchText(commandQuery);
+  const findCommands = (query: string) => {
+    const q = normalizeSearchText(query);
     if (!q) return quickCommandItems;
     return quickCommandItems.filter((item) =>
       normalizeSearchText(`${item.label} ${item.group} ${item.keywords}`).includes(q)
     );
-  })();
+  };
+  const filteredCommands = findCommands(commandQuery);
+  const isSearchingMenu = menuQuery.trim().length > 0;
+  const menuResults = isSearchingMenu ? findCommands(menuQuery) : [];
 
   const handleSelectCommand = (href: string) => {
+    setSidebarOpen(false);
+    setMenuQuery("");
     setCommandOpen(false);
     setCommandQuery("");
     if (href.includes("/admin/agenda?novo=true")) {
@@ -354,11 +360,50 @@ export default function AdminLayout({
           </Link>
         </div>
 
+        <form
+          role="search"
+          aria-label="Busca do menu"
+          className="flex items-center gap-2 px-3.5 py-2 lg:hidden"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (menuResults[0]) handleSelectCommand(menuResults[0].href);
+          }}
+        >
+          <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-[var(--primary)]/25 bg-white px-2.5 text-[var(--primary-text)] focus-within:border-[var(--primary)] dark:border-[#393939] dark:bg-[#1B1B1B] dark:text-[#D0D0D0]">
+            <Search className="size-4 shrink-0" aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Pesquisar no menu"
+              placeholder="Pesquisar no menu"
+              value={menuQuery}
+              onChange={(event) => setMenuQuery(event.target.value)}
+              className="min-w-0 flex-1 bg-transparent text-sm focus-visible:outline-none"
+            />
+          </label>
+          <ThemeToggle showLabel />
+        </form>
+
+        {isSearchingMenu && (
+          <nav aria-label="Resultados da busca" className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2 lg:hidden">
+            {menuResults.length > 0 ? menuResults.map(({ href, label, icon: Icon }) => (
+              <button
+                key={href}
+                type="button"
+                onClick={() => handleSelectCommand(href)}
+                className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-[var(--primary-tint)] dark:hover:bg-[#242424]"
+              >
+                <Icon className="size-4 shrink-0" />
+                {label}
+              </button>
+            )) : <p role="status" className="px-2 text-sm text-[#737373] dark:text-[#A6A6A6]">Nenhum resultado.</p>}
+          </nav>
+        )}
+
         {/* Grouped Navigation */}
         <LayoutGroup id="admin-sidebar-nav">
           <motion.nav
             layoutScroll
-            className="relative isolate flex-1 px-3 py-2 space-y-2.5 overflow-y-auto overflow-x-hidden"
+            className={cn("relative isolate flex-1 px-3 py-2 space-y-2.5 overflow-y-auto overflow-x-hidden", isSearchingMenu && "hidden lg:block")}
           >
             {navGroups.map((group) => (
               <div key={group.groupLabel} className="space-y-0.5">
@@ -493,18 +538,11 @@ export default function AdminLayout({
       <div inert={sidebarOpen} className="portal-mobile-content flex-1 flex flex-col lg:pl-64 min-w-0">
         <header className="h-16 border-b border-[#E5E5E5] dark:border-[#242424] bg-white/95 dark:bg-[#141414]/95 backdrop-blur-md sticky top-0 z-30 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <button
-              type="button"
-              ref={menuTriggerRef}
-              aria-controls="admin-portal-menu"
-              aria-expanded={sidebarOpen}
-              onClick={() => setSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-xl bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/25 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1E1E1E] dark:border-[#2C2C2C] dark:text-[#D0D0D0] dark:hover:bg-[#242424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
-              aria-label="Abrir menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <div className="flex items-center gap-1.5 text-xs sm:text-sm text-[#737373] dark:text-[#8C8C8C] min-w-0 truncate">
+            <Link href="/admin" className="flex min-w-0 items-center gap-2 lg:hidden">
+              <KagendaLogo size={34} />
+              <span className="truncate font-heading text-sm font-bold">Chamada Fisio</span>
+            </Link>
+            <div className="hidden lg:flex items-center gap-1.5 text-xs sm:text-sm text-[#737373] dark:text-[#8C8C8C] min-w-0 truncate">
               <span className="hidden sm:inline shrink-0">Admin</span>
               <ChevronRight className="hidden sm:block h-3.5 w-3.5 shrink-0 text-[#737373] dark:text-[#525252]" />
               <span
@@ -526,7 +564,7 @@ export default function AdminLayout({
               }}
               aria-label="Busca rápida (Ctrl+K)"
               title="Busca rápida (Ctrl+K)"
-              className="inline-flex items-center gap-2 h-9 px-2.5 sm:px-3 rounded-xl bg-[#F8F8F8] dark:bg-[#1B1B1B] border border-[#E5E5E5] dark:border-[#2C2C2C] text-xs text-[#525252] dark:text-[#A6A6A6] hover:border-[var(--primary)]/50 hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors cursor-pointer"
+              className="hidden lg:inline-flex items-center gap-2 h-9 px-2.5 sm:px-3 rounded-xl bg-[#F8F8F8] dark:bg-[#1B1B1B] border border-[#E5E5E5] dark:border-[#2C2C2C] text-xs text-[#525252] dark:text-[#A6A6A6] hover:border-[var(--primary)]/50 hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors cursor-pointer"
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden md:inline">Ir para...</span>
@@ -542,18 +580,32 @@ export default function AdminLayout({
               </div>
             )}
 
-            <Link href="/" target="_blank" title="Abrir Site público em nova aba" aria-label="Abrir Site público em nova aba">
+            <Link href="/" target="_blank" className="hidden lg:inline-flex" title="Abrir Site público em nova aba" aria-label="Abrir Site público em nova aba">
               <Button variant="outline" size="sm" className="hidden sm:inline-flex text-xs gap-1.5 rounded-xl">
                 <Globe className="h-3.5 w-3.5 text-current" />
                 <span>Ver Site</span>
               </Button>
             </Link>
-            <ThemeToggle />
+            <div className="hidden lg:block"><ThemeToggle /></div>
             <NotificationBell role="ADMIN" />
+            <button
+              type="button"
+              ref={menuTriggerRef}
+              aria-controls="admin-portal-menu"
+              aria-expanded={sidebarOpen}
+              onClick={() => {
+                setMenuQuery("");
+                setSidebarOpen(true);
+              }}
+              className="lg:hidden p-2 rounded-xl bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/25 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1E1E1E] dark:border-[#2C2C2C] dark:text-[#D0D0D0] dark:hover:bg-[#242424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
+              aria-label="Abrir menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
 
             <Link
               href="/admin/configuracoes"
-              className="hidden md:flex items-center gap-2.5 pl-2 ml-0.5 border-l border-[#E5E5E5] dark:border-[#2C2C2C] hover:opacity-85 transition-opacity"
+              className="hidden lg:flex items-center gap-2.5 pl-2 ml-0.5 border-l border-[#E5E5E5] dark:border-[#2C2C2C] hover:opacity-85 transition-opacity"
               title="Configurações do perfil"
             >
               <div

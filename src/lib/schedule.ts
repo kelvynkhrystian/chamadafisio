@@ -52,12 +52,14 @@ export async function getAvailableSlotsForDate({
   serviceId,
   timezone = "America/Sao_Paulo",
   excludeAppointmentId,
+  excludeHoldToken,
   respectMinNotice = true,
 }: {
   dateStr: string;
   serviceId: string;
   timezone?: string;
   excludeAppointmentId?: string;
+  excludeHoldToken?: string;
   respectMinNotice?: boolean;
 }): Promise<TimeSlot[]> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
@@ -203,8 +205,10 @@ export async function getAvailableSlotsForDate({
     where: {
       expiresAt: { gt: now },
       startAt: { lt: targetDayEnd },
-      endAt: { gt: targetDayStart },
+      endAt: { gt: new Date(targetDayStart.getTime() - 86400000) },
+      ...(excludeHoldToken ? { holdToken: { not: excludeHoldToken } } : {}),
     },
+    include: { service: { select: { bufferMinutes: true } } },
   });
 
   const slots: TimeSlot[] = [];
@@ -287,7 +291,7 @@ export async function getAvailableSlotsForDate({
       // Valida colisão com reservas temporárias ativas (Holds)
       if (isAvailable) {
         for (const hold of activeHolds) {
-          if (intervalsOverlap(slotStart, slotEndWithBuffer, hold.startAt, hold.endAt)) {
+          if (intervalsOverlap(slotStart, slotEndWithBuffer, hold.startAt, addMinutes(hold.endAt, resolveBufferMinutes(hold.service?.bufferMinutes, defaultBuffer)))) {
             isAvailable = false;
             reason = "Horário em processo de reserva por outro paciente";
             break;
@@ -331,7 +335,7 @@ export async function createAtomicHold({
   patientId,
   packageId,
   holdToken,
-  holdExpiryMinutes = 30,
+  holdExpiryMinutes = 15,
   reason = "BOOKING_DRAFT",
 }: {
   serviceId: string;
@@ -359,27 +363,29 @@ export async function createAtomicHold({
           return existing;
         }
 
-        const service = await tx.service.findFirst({ where: { id: serviceId, isActive: true }, select: { id: true } });
+        const [service, settings] = await Promise.all([
+          tx.service.findFirst({ where: { id: serviceId, isActive: true }, select: { bufferMinutes: true } }),
+          tx.systemSettings.findUnique({ where: { id: "default" }, select: { defaultBufferMinutes: true } }),
+        ]);
         if (!service) throw new Error("SERVICO_INATIVO_OU_INEXISTENTE");
 
-        const conflictingAppointment = await tx.appointment.findFirst({
-          where: {
-            status: { notIn: ["CANCELLED", "LATE_CANCELLED"] },
-            startAt: { lt: endAt },
-            endAt: { gt: startAt },
-          },
-        });
-        if (conflictingAppointment) throw new Error("HORARIO_JA_OCUPADO");
-
-        const conflictingHold = await tx.appointmentHold.findFirst({
-          where: {
-            expiresAt: { gt: now },
-            startAt: { lt: endAt },
-            endAt: { gt: startAt },
-            holdToken: { not: holdToken },
-          },
-        });
-        if (conflictingHold) throw new Error("HORARIO_EM_RESERVA");
+        const defaultBuffer = settings?.defaultBufferMinutes ?? 10;
+        const endWithBuffer = addMinutes(endAt, resolveBufferMinutes(service.bufferMinutes, defaultBuffer));
+        const overlapWindow = { startAt: { lt: endWithBuffer }, endAt: { gt: addMinutes(startAt, -1440) } };
+        const [appointments, holds] = await Promise.all([
+          tx.appointment.findMany({
+            where: { ...overlapWindow, status: { notIn: ["CANCELLED", "LATE_CANCELLED"] } },
+            select: { startAt: true, endAt: true, service: { select: { bufferMinutes: true } } },
+          }),
+          tx.appointmentHold.findMany({
+            where: { ...overlapWindow, expiresAt: { gt: now }, holdToken: { not: holdToken } },
+            select: { startAt: true, endAt: true, service: { select: { bufferMinutes: true } } },
+          }),
+        ]);
+        const overlaps = (item: (typeof appointments)[number] | (typeof holds)[number]) =>
+          intervalsOverlap(startAt, endWithBuffer, item.startAt, addMinutes(item.endAt, resolveBufferMinutes(item.service?.bufferMinutes, defaultBuffer)));
+        if (appointments.some(overlaps)) throw new Error("HORARIO_JA_OCUPADO");
+        if (holds.some(overlaps)) throw new Error("HORARIO_EM_RESERVA");
 
         const data = {
           serviceId, startAt, endAt, patientId, packageId, reason,
@@ -399,7 +405,8 @@ export async function createAtomicHold({
  * Confirmação atômica de agendamento a partir de um hold ou criação direta
  */
 export async function createAtomicAppointment({
-  patientId,
+  patientId: existingPatientId,
+  guest,
   serviceId,
   packageId,
   startAt,
@@ -410,7 +417,8 @@ export async function createAtomicAppointment({
   holdToken,
   payment,
 }: {
-  patientId: string;
+  patientId?: string;
+  guest?: Prisma.PatientCreateInput;
   serviceId: string;
   packageId?: string;
   startAt: Date;
@@ -425,6 +433,13 @@ export async function createAtomicAppointment({
   await expireStaleOnlinePayments().catch(() => {});
 
   return prisma.$transaction(async (tx) => {
+    if (guest) {
+      const consumed = await tx.appointmentHold.deleteMany({
+        where: { holdToken, serviceId, startAt, endAt, reason: "BOOKING_DRAFT", patientId: null, packageId: null, expiresAt: { gt: new Date() } },
+      });
+      if (!consumed.count) throw new Error("RESERVA_EXPIRADA");
+    }
+
     // Nunca permite agendar em cima de um horário já ocupado (mesmo para solicitações administrativas)
     const conflicting = await tx.appointment.findFirst({
       where: {
@@ -452,10 +467,16 @@ export async function createAtomicAppointment({
       throw new Error("HORARIO_JA_OCUPADO");
     }
 
+    const patientId = guest
+      ? (await tx.patient.create({ data: guest, select: { id: true } })).id
+      : existingPatientId;
+    if (!patientId) throw new Error("PACIENTE_OBRIGATORIO");
+
     // Cria o agendamento (encaixe com sobrescrita de horário ocupado é desabilitado)
     const appointment = await tx.appointment.create({
       data: {
         patientId,
+        publicRequest: Boolean(guest),
         serviceId,
         packageId,
         startAt,
@@ -473,7 +494,7 @@ export async function createAtomicAppointment({
     });
 
     // Se o agendamento for virtual, provisiona sala com o provedor de vídeo ativo exclusivo
-    if (modality === "ONLINE") {
+    if (modality === "ONLINE" && !guest) {
       await provisionVideoMeeting({
         tx,
         appointmentId: appointment.id,
@@ -485,14 +506,14 @@ export async function createAtomicAppointment({
     }
 
     // Se havia hold associado, remove-o
-    if (holdToken) {
+    if (holdToken && !guest) {
       await tx.appointmentHold.deleteMany({
         where: { holdToken },
       });
     }
 
     return appointment;
-  });
+  }, guest ? { isolationLevel: "Serializable" } : undefined);
 }
 
 /**

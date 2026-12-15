@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     if (field === "fullName") oldValue = patient.fullName;
     else if (field === "cpf") oldValue = patient.cpf || "";
     else if (field === "birthDate") oldValue = patient.birthDate ? patient.birthDate.toISOString().slice(0, 10) : "";
-    else if (field === "email") oldValue = patient.email;
+    else if (field === "email") oldValue = patient.email || "";
 
     const request = await prisma.patientProfileChangeRequest.create({
       data: {

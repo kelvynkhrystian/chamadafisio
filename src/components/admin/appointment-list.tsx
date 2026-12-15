@@ -21,7 +21,8 @@ interface ListAppointment {
   createdAt: string;
   status: AppointmentStatus;
   modality: string;
-  patient: { fullName: string; email: string; phone: string };
+  publicRequest?: boolean;
+  patient: { fullName: string; email: string | null; phone: string };
   service: { name: string; durationMinutes: number; priceCents: number };
   payment?: { status: string; amountCents: number; method: string } | null;
 }
@@ -54,7 +55,7 @@ export function AppointmentList<T extends ListAppointment>({ appointments, timez
   const byDay = new Map<string, T[]>();
   for (const appointment of appointments) {
     const { patient, service, startAt } = appointment;
-    if (needle && ![patient.fullName, patient.email, service.name].some((value) => value.toLocaleLowerCase("pt-BR").includes(needle))) continue;
+    if (needle && ![patient.fullName, patient.email, service.name].some((value) => value?.toLocaleLowerCase("pt-BR").includes(needle))) continue;
     const day = toLocalDateString(startAt, timezone);
     const group = byDay.get(day);
     if (group) group.push(appointment);
@@ -90,6 +91,7 @@ export function AppointmentList<T extends ListAppointment>({ appointments, timez
                 const expanded = expandedId === id;
                 const editable = status === "PENDING_CONFIRMATION" || status === "CONFIRMED";
                 const unpaid = isAppointmentPaymentOutstanding(payment);
+                const awaitingReview = appointment.publicRequest && status === "PENDING_CONFIRMATION";
                 const paymentLabel = describeAppointmentPayment(payment, service.priceCents);
                 const variant = unpaid ? "warning" : payment?.status === "APPROVED" ? "success" : "default";
                 return (
@@ -120,8 +122,8 @@ export function AppointmentList<T extends ListAppointment>({ appointments, timez
                         onChange={(event) => onStatusChange(appointment, event.target.value as AppointmentStatus)}
                       >
                         {(editable ? editableStatuses : [status]).map((option) => (
-                          <option key={option} value={option} disabled={option === "CONFIRMED" && unpaid}>
-                            {option === "CONFIRMED" && unpaid ? "Confirmado após pagamento" : describeAgendaStatus(option, payment)}
+                          <option key={option} value={option} disabled={(option === "CONFIRMED" && unpaid && !appointment.publicRequest) || (awaitingReview && (option === "COMPLETED" || option === "NO_SHOW"))}>
+                            {awaitingReview && option === "PENDING_CONFIRMATION" ? "Solicitação do site" : option === "CONFIRMED" && unpaid && !appointment.publicRequest ? "Confirmado após pagamento" : describeAgendaStatus(option, payment)}
                           </option>
                         ))}
                       </Select>

@@ -24,7 +24,6 @@ import {
   Clock,
   CheckCircle2,
   RefreshCw,
-  Filter,
   RotateCcw,
   Receipt,
   TrendingUp,
@@ -397,9 +396,6 @@ export default function AdminFinancePage() {
 
       {/* Filtros */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 p-3.5 bg-white dark:bg-[#141414] rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C]">
-        <div className="hidden sm:flex items-center">
-          <Filter className="h-4 w-4 text-[#737373] dark:text-[#A6A6A6]" />
-        </div>
         <div className="grid grid-cols-1 sm:flex sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
           <div className="flex items-center justify-between sm:justify-start gap-2">
             <span className="text-xs font-medium text-[#737373] dark:text-[#A6A6A6] shrink-0">Status:</span>

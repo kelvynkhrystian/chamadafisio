@@ -6,66 +6,36 @@ import { BookingPageTransition } from "@/components/minisite/booking-page-transi
 import { PublicFlowMotion } from "@/components/minisite/public-flow-motion";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { cn, formatBRL, formatDate } from "@/lib/utils";
+import { buildWhatsAppLink } from "@/lib/phone-utils";
+import { formatBRL, formatDate } from "@/lib/utils";
 import { getServicePortraits, orderSiteServices, type SiteSectionsConfig } from "@/lib/site-sections";
 import { ThemeIcon } from "@/components/minisite/theme-icon";
 import serviceCardStyles from "../atendimentos.module.css";
-import {
-  formatCountdown,
-  buildGoogleCalendarUrl,
-  buildAppointmentIcsContent,
-  downloadIcsFile,
-} from "@/lib/ux-helpers";
+import { formatCountdown } from "@/lib/ux-helpers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { BookingHeader } from "@/components/booking/booking-header";
-import { CHAMADA_FISIO, publicBrandName } from "@/lib/mariana-brand";
 import { BookingStepper } from "@/components/booking/booking-stepper";
 import { SiteFooter } from "@/components/minisite/site-footer";
-import { PatientRegisterForm } from "@/components/auth/patient-register-form";
 import {
   BookingDateTimePicker,
   Slot,
 } from "@/components/booking/booking-date-time-picker";
 import {
-  Calendar,
   Clock,
   CheckCircle2,
   ArrowRight,
-  ArrowLeft,
   Check,
-  CreditCard,
-  Loader2,
-  ShieldCheck,
-  Stethoscope,
   Video,
   MapPin,
   Sparkles,
   Heart,
   Brain,
   MessageSquare,
-  Eye,
-  EyeOff,
-  User,
-  Mail,
-  Phone,
-  Lock,
-  AlertTriangle,
-  QrCode,
-  Copy,
-  CalendarPlus,
-  Download,
-  FileText,
   Star,
-  Store,
 } from "pulsoicon-react";
-import {
-  PaymentProviderLogo,
-  PixBadgeIcon,
-} from "@/components/payments/payment-provider-logo";
 
 export const dynamic = "force-dynamic";
 
@@ -116,21 +86,6 @@ function formatBookingDate(date: string): string {
   return formatDate(date + "T00:00:00Z", "UTC");
 }
 
-function formatDateLong(dateStr: string): string {
-  if (!dateStr) return "";
-  try {
-    const [year, month, day] = dateStr.split("-").map(Number);
-    const d = new Date(year, month - 1, day, 12, 0, 0);
-    return new Intl.DateTimeFormat("pt-BR", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-    }).format(d);
-  } catch {
-    return dateStr;
-  }
-}
-
 function getServiceIcon(service: Service) {
   const nameLower = service.name.toLowerCase();
   if (nameLower.includes("casal") || nameLower.includes("família")) {
@@ -148,73 +103,10 @@ function getServiceIcon(service: Service) {
   return Sparkles;
 }
 
-interface PaymentOption {
-  provider: "MERCADO_PAGO" | "PAGBANK" | "INFINITEPAY" | "IN_PERSON";
-  name: string;
-  isDefault: boolean;
-  instructions?: string | null;
-  isSandbox?: boolean;
-}
-
-interface ConfirmedPaymentData {
-  id: string;
-  amountCents: number;
-  status: string;
-  method: string;
-  gatewayProvider?: string;
-  gatewayPaymentId?: string;
-  pixQrCode?: string | null;
-  pixQrCodeBase64?: string | null;
-  checkoutUrl?: string | null;
-  instructions?: string | null;
-}
-
-function getProviderMeta(provider: string) {
-  switch (provider) {
-    case "MERCADO_PAGO":
-      return {
-        title: "Mercado Pago",
-        desc: "Pagamento instantâneo via Pix ou Cartão de Crédito/Débito.",
-        badge: "Online",
-        badgeColor: "bg-sky-50 text-sky-700",
-        icon: CreditCard,
-        iconColor: "text-sky-600",
-      };
-    case "PAGBANK":
-      return {
-        title: "PagBank / PagSeguro",
-        desc: "Pagamento seguro via Pix instantâneo ou Cartão pelo PagBank / PagSeguro.",
-        badge: "Online",
-        badgeColor: "bg-emerald-50 text-emerald-700",
-        icon: CreditCard,
-        iconColor: "text-emerald-600",
-      };
-    case "INFINITEPAY":
-      return {
-        title: "InfinitePay",
-        desc: "Checkout rápido InfinitePay com Pix sem taxa e Cartão em até 12x.",
-        badge: "Online",
-        badgeColor: "bg-violet-50 text-violet-700",
-        icon: CreditCard,
-        iconColor: "text-violet-600",
-      };
-    case "IN_PERSON":
-    default:
-      return {
-        title: "Pagamento Presencial no Consultório",
-        desc: "Acerto realizado no início da consulta (Cartão, Dinheiro ou Pix).",
-        badge: "Presencial",
-        badgeColor: "bg-emerald-50 text-emerald-700",
-        icon: MapPin,
-        iconColor: "text-emerald-600",
-      };
-  }
-}
-
 function BookingPageContent() {
   const searchParams = useSearchParams();
 
-  // Etapa do wizard: 1 = Serviço, 2 = Data e Horário, 3 = Identificação, 4 = Pagamento
+  // Etapa do wizard: 1 = Serviço, 2 = Data e Horário, 3 = Identificação, 4 = Resumo
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
 
   // Dados do consultório e profissional
@@ -241,29 +133,13 @@ function BookingPageContent() {
   const [holdExpiresAt, setHoldExpiresAt] = useState<number | null>(null);
   const [holdRemainingMs, setHoldRemainingMs] = useState<number | null>(null);
 
-  // Configurações de Gateways e Pagamento
-  const [availableGateways, setAvailableGateways] = useState<PaymentOption[]>([]);
-  const [selectedGateway, setSelectedGateway] = useState<string>("IN_PERSON");
-  const [isPaymentUnavailable, setIsPaymentUnavailable] = useState(false);
-  const [paymentOutageMessage, setPaymentOutageMessage] = useState<string | null>(null);
-  const [confirmedPayment, setConfirmedPayment] = useState<ConfirmedPaymentData | null>(null);
-  const [isRedirectingToCheckout, setIsRedirectingToCheckout] = useState(false);
-  const [copiedPix, setCopiedPix] = useState(false);
-  const [paymentFilter, setPaymentFilter] = useState<"ALL" | "PIX" | "CARD" | "IN_PERSON">("ALL");
-
-  // Detecção de indisponibilidade geral de pagamentos para contingência
-  const isPaidService = Boolean(selectedService && !selectedService.isFree && selectedService.priceCents > 0);
-  const allPaymentsOffline = isPaidService && (isPaymentUnavailable || availableGateways.length === 0);
-
-  // Sessão do paciente
-  const [currentUser, setCurrentUser] = useState<{ id: string; fullName?: string; name?: string; email?: string } | null>(null);
-
-  // Formulário de Identificação (Etapa 3)
-  const [authMode, setAuthMode] = useState<"login" | "register">("login");
-  const [loginEmail, setLoginEmail] = useState("");
-  const [loginPassword, setLoginPassword] = useState("");
-  const [showLoginPassword, setShowLoginPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [isMinor, setIsMinor] = useState(false);
+  const [guardian, setGuardian] = useState({ fullName: "", cpf: "", phone: "" });
+  const submitting = useRef(false);
+  const clinicWhatsApp = buildWhatsAppLink(site?.whatsappNumber || "");
 
   // Estados de carregamento e feedback
   const [isLoading, setIsLoading] = useState(false);
@@ -271,7 +147,7 @@ function BookingPageContent() {
   const [error, setError] = useState<string | null>(null);
   const errorNoticeRef = useRef<HTMLDivElement>(null);
   const [slotError, setSlotError] = useState<string | null>(null);
-  const [bookingResult, setBookingResult] = useState<{ confirmed: boolean; message: string } | null>(null);
+  const [bookingResult, setBookingResult] = useState<{ whatsappUrl: string | null } | null>(null);
   const isConfirmed = bookingResult !== null;
 
   // Carrega configurações do site, perfil e serviços públicos
@@ -300,46 +176,6 @@ function BookingPageContent() {
       })
       .catch((err) => console.error("Erro ao buscar serviços:", err))
       .finally(() => setIsLoadingServices(false));
-
-    fetch("/api/auth/me")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.authenticated && data.user) {
-          setCurrentUser(data.user);
-        }
-      })
-      .catch(() => {});
-
-    fetch("/api/payments/options")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.options) && data.options.length > 0) {
-          setAvailableGateways(data.options);
-          const defaultGw = data.options.find((o: any) => o.isDefault) || data.options[0];
-          if (defaultGw) {
-            setSelectedGateway(defaultGw.provider);
-          }
-          setIsPaymentUnavailable(false);
-          setPaymentOutageMessage(null);
-        } else {
-          setAvailableGateways([]);
-          setSelectedGateway("");
-          setIsPaymentUnavailable(true);
-          setPaymentOutageMessage(
-            data.message ||
-              "Estamos com problemas no pagamento no momento. Entre em contato pelo WhatsApp do consultório para concluir seu agendamento."
-          );
-        }
-      })
-      .catch((err) => {
-        console.error("Erro ao carregar opções de pagamento:", err);
-        setAvailableGateways([]);
-        setSelectedGateway("");
-        setIsPaymentUnavailable(true);
-        setPaymentOutageMessage(
-          "Estamos com problemas no pagamento no momento. Entre em contato pelo WhatsApp do consultório para concluir seu agendamento."
-        );
-      });
 
     // Recupera rascunho de agendamento salvo no sessionStorage (se houver)
     try {
@@ -552,7 +388,7 @@ function BookingPageContent() {
         return;
       }
 
-      const expiresAtMs = Math.min(Date.parse(data?.expiresAt), Date.now() + 30 * 60 * 1000);
+      const expiresAtMs = Math.min(Date.parse(data?.expiresAt), Date.now() + 15 * 60 * 1000);
       if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now() || data?.holdToken !== token) {
         setError("A reserva não foi confirmada. Tente reservar o horário novamente.");
         return;
@@ -577,45 +413,9 @@ function BookingPageContent() {
     }
   };
 
-  // Login de Paciente Existente na Etapa 3
-  const handleLoginSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setIsLoading(true);
-
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Credenciais incorretas.");
-        setIsLoading(false);
-        return;
-      }
-      setCurrentUser(data.user);
-      setIsLoading(false);
-      setStep(4);
-    } catch {
-      setError("Erro de comunicação ao realizar login.");
-      setIsLoading(false);
-    }
-  };
-
-  // Logout para troca de conta
-  const handleLogoutAccount = async () => {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } finally {
-      setCurrentUser(null);
-    }
-  };
-
-  // Confirmação final do agendamento (Etapa 4)
-  const handleConfirmBooking = async () => {
-    if (!currentUser || !holdToken) return;
+  const handleBookingRequest = async () => {
+    if (!holdToken || submitting.current || !selectedService || !selectedSlot) return;
+    submitting.current = true;
     setIsLoading(true);
     setError(null);
 
@@ -623,51 +423,39 @@ function BookingPageContent() {
       const res = await fetch("/api/booking/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          holdToken,
-          modality: selectedModality,
-          paymentMethod: selectedGateway === "IN_PERSON" ? "IN_PERSON" : selectedGateway,
-          gatewayProvider: selectedGateway,
-        }),
+        body: JSON.stringify({ holdToken, modality: selectedModality, fullName, email: email.trim(), phone, guardian: isMinor ? guardian : undefined }),
       });
-
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Não foi possível concluir o agendamento.");
-        setIsLoading(false);
-        // Se a reserva expirou (410), permite voltar para a etapa 2
-        if (res.status === 410) {
-          setTimeout(() => {
-            setStep(2);
-          }, 2500);
-        }
+        setError(data.error || "Não foi possível registrar a solicitação.");
+        if (res.status === 410 || res.status === 409) setStep(2);
         return;
       }
 
-      if (data.payment) {
-        setConfirmedPayment(data.payment);
-      }
+      const message = [
+        "Olá! Enviei uma solicitação de agendamento pelo site.",
+        `Paciente: ${fullName.trim()}`,
+        `Atendimento: ${selectedService.name}`,
+        `Horário: ${formatBookingDate(selectedDate)} às ${selectedSlot.formattedTime}`,
+        `Modalidade: ${selectedModality === "ONLINE" ? "On-line" : "Presencial"}`,
+        `Protocolo: ${data.reference}`,
+      ].join("\n");
+      const whatsappUrl = buildWhatsAppLink(site?.whatsappNumber || "", message);
       sessionStorage.removeItem("psi_booking_draft");
-      setIsLoading(false);
-      setBookingResult({
-        confirmed: data.appointment?.status === "CONFIRMED",
-        message: typeof data.message === "string" ? data.message : "Acompanhe o status em Minhas Consultas.",
-      });
-
-      // Se for pagamento online com checkout oficial, redireciona direto para o checkout!
-      if (data.payment?.checkoutUrl && typeof window !== "undefined") {
-        setIsRedirectingToCheckout(true);
-        window.location.assign(data.payment.checkoutUrl);
-      }
+      setBookingResult({ whatsappUrl });
+      if (whatsappUrl) window.location.assign(whatsappUrl);
     } catch {
-      setError("Erro ao finalizar o agendamento. Tente novamente.");
+      setError("Não foi possível enviar a solicitação. Tente novamente.");
+    } finally {
+      submitting.current = false;
       setIsLoading(false);
     }
   };
 
   // Contato via WhatsApp em caso de dúvidas
   const handleWhatsAppInquiry = () => {
-    const rawNumber = site?.whatsappNumber || "5511999999999";
+    const rawNumber = site?.whatsappNumber;
+    if (!rawNumber) return;
     const cleanNumber = rawNumber.replace(/\D/g, "");
     const svcName = selectedService ? selectedService.name : "atendimento";
     const dateText = selectedDate && selectedSlot ? ` na data ${selectedDate} às ${selectedSlot.formattedTime}` : "";
@@ -699,14 +487,6 @@ function BookingPageContent() {
             : true,
           comoFunciona: sectionsConfig ? sectionsConfig.comoFunciona?.isVisible !== false : true,
         }}
-        currentUser={
-          currentUser
-            ? {
-                name: currentUser.fullName || currentUser.name || "Paciente",
-                role: "PATIENT",
-              }
-            : null
-        }
         onBack={handleBack}
         backLink={isConfirmed || step === 1 ? { href: "/", transitionTypes: ["booking-back"] } : undefined}
       />
@@ -789,248 +569,17 @@ function BookingPageContent() {
         <div className="w-full">
           {/* ================= TELA DE SUCESSO ================= */}
           {bookingResult ? (
-            <div className="text-center py-6 px-4 bg-white border border-slate-200/90 rounded-3xl shadow-sm space-y-6">
-              <div className={cn("w-16 h-16 rounded-full flex items-center justify-center mx-auto shadow-xs", bookingResult.confirmed ? "bg-emerald-100 text-emerald-600" : "bg-amber-100 text-amber-700")}>
-                {bookingResult.confirmed ? <CheckCircle2 className="w-9 h-9 stroke-[2.2]" /> : <Clock className="w-9 h-9" />}
-              </div>
-
-              <div className="space-y-1.5">
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                  {bookingResult.confirmed ? "Consulta confirmada" : "Horário reservado"}
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto leading-relaxed">
-                  {bookingResult.message}
-                </p>
-              </div>
-
-              {/* Card Resumo do Agendamento Concluído */}
-              {selectedService && selectedSlot && (
-                <div className="p-4 bg-slate-50/80 border border-slate-200/70 rounded-2xl text-left space-y-2.5 text-xs text-slate-700">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-200/60">
-                    <span className="font-semibold text-slate-900">{selectedService.name}</span>
-                    <span className="font-bold text-[var(--primary)]">
-                      {selectedService.isFree || selectedService.priceCents === 0
-                        ? "Gratuito"
-                        : formatBRL(selectedService.priceCents)}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2 text-slate-600">
-                    <Calendar className="w-4 h-4 text-[var(--primary)] shrink-0" />
-                    <span>{formatDateLong(selectedDate)} às {selectedSlot.formattedTime}</span>
-                  </div>
-
-                  <div className="flex items-center gap-2 text-slate-600">
-                    {selectedModality === "ONLINE" ? (
-                      <>
-                        <Video className="w-4 h-4 text-blue-600 shrink-0" />
-                        <span>Atendimento Online (Link disponível no Portal do Paciente)</span>
-                      </>
-                    ) : (
-                      <>
-                        <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span>Atendimento Presencial no Consultório</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Informações de Pagamento (sem QR Code fake — direciona ao Checkout oficial) */}
-              {confirmedPayment && (
-                <div className="space-y-3">
-                  {confirmedPayment.pixQrCode &&
-                    !confirmedPayment.pixQrCode.includes("00000000000") &&
-                    !confirmedPayment.checkoutUrl && (
-                    <div className="p-4 sm:p-5 bg-amber-50/70 border border-amber-200/90 rounded-2xl text-left space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
-                          <QrCode className="w-4 h-4 text-amber-700" />
-                          <span>Pagamento Instantâneo via Pix</span>
-                        </div>
-                        <span className="text-[10px] font-semibold bg-amber-200/70 text-amber-900 px-2 py-0.5 rounded-full">
-                          Aguardando Pagamento
-                        </span>
-                      </div>
-
-                      {confirmedPayment.pixQrCodeBase64 && (
-                        <div className="flex justify-center py-2">
-                          <img
-                            src={
-                              confirmedPayment.pixQrCodeBase64.startsWith("data:")
-                                ? confirmedPayment.pixQrCodeBase64
-                                : `data:image/png;base64,${confirmedPayment.pixQrCodeBase64}`
-                            }
-                            alt="QR Code Pix"
-                            className="w-44 h-44 rounded-xl border border-amber-200 bg-white p-2 shadow-xs"
-                          />
-                        </div>
-                      )}
-
-                      <p className="text-[11px] text-amber-800 leading-relaxed">
-                        Abra o app do seu banco, escolha <strong>Pix Copia e Cola</strong> e cole o código abaixo para pagar:
-                      </p>
-
-                      <div className="relative">
-                        <input
-                          readOnly
-                          value={confirmedPayment.pixQrCode}
-                          className="w-full text-[11px] font-mono bg-white border border-amber-300 rounded-xl px-3 py-2.5 pr-28 text-slate-800 focus:outline-none"
-                        />
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => {
-                            if (confirmedPayment.pixQrCode) {
-                              navigator.clipboard.writeText(confirmedPayment.pixQrCode);
-                              setCopiedPix(true);
-                              setTimeout(() => setCopiedPix(false), 3000);
-                            }
-                          }}
-                          className="absolute right-1 top-1 h-8 text-[11px] px-3 rounded-lg shadow-xs"
-                        >
-                          {copiedPix ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 mr-1 text-emerald-300" /> Copiado!
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5 mr-1" /> Copiar Pix
-                            </>
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-
-                  {confirmedPayment.checkoutUrl && (
-                    <div className="pt-1 space-y-2">
-                      {isRedirectingToCheckout && (
-                        <p className="text-xs font-medium text-slate-600 flex items-center justify-center gap-2">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary)]" />
-                          <span>Redirecionando para o checkout de pagamento...</span>
-                        </p>
-                      )}
-                      <a
-                        href={confirmedPayment.checkoutUrl}
-                        className="w-full inline-flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wide text-white bg-[var(--button-bg,var(--primary))] hover:opacity-95 px-5 py-3.5 rounded-2xl shadow-xs transition-opacity"
-                      >
-                        Pagar <ArrowRight className="w-4 h-4" />
-                      </a>
-                    </div>
-                  )}
-
-                  {!confirmedPayment.checkoutUrl && (confirmedPayment as any).paymentError && (
-                    <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-left space-y-2">
-                      <p className="text-xs text-amber-900 leading-relaxed">
-                        {(confirmedPayment as any).paymentError}
-                      </p>
-                      <a
-                        href="/paciente/financeiro"
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--primary)] hover:underline"
-                      >
-                        Ir para Minhas Faturas <ArrowRight className="w-3.5 h-3.5" />
-                      </a>
-                    </div>
-                  )}
-
-                  {!confirmedPayment.checkoutUrl && confirmedPayment.instructions && (
-                    <div className="p-4 bg-slate-50 border border-slate-200/90 rounded-2xl text-left space-y-1">
-                      <span className="text-xs font-bold text-slate-800 block">Instruções de Pagamento</span>
-                      <p className="text-xs text-slate-600 leading-relaxed">{confirmedPayment.instructions}</p>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Regra do Pico-Fim: Adicionar ao Calendário em 1 clique + Próximos Passos */}
-              {selectedService && selectedSlot && (() => {
-                const calTitle = `${selectedService.name} — ${publicBrandName(profile?.displayName) || publicBrandName(profile?.fullName) || publicBrandName(site?.clinicName) || CHAMADA_FISIO}`;
-                const calLocation =
-                  selectedModality === "ONLINE"
-                    ? "Teleconsulta Online (link disponível no Portal do Paciente)"
-                    : site?.address || "Consultório Presencial";
-                const calDescription = `Consulta agendada via ${publicBrandName(site?.clinicName) || CHAMADA_FISIO}. Modalidade: ${
-                  selectedModality === "ONLINE" ? "Online (Vídeo)" : "Presencial"
-                }.`;
-                const gcalUrl = buildGoogleCalendarUrl({
-                  title: calTitle,
-                  description: calDescription,
-                  location: calLocation,
-                  startAtIso: selectedSlot.startAt,
-                  endAtIso: selectedSlot.endAt,
-                });
-
-                return (
-                  <div className="space-y-3 text-left">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <a
-                        href={gcalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="public-action inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors shadow-xs"
-                      >
-                        <CalendarPlus className="w-4 h-4 text-[var(--primary)] shrink-0" />
-                        <span>Google Calendar</span>
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const ics = buildAppointmentIcsContent({
-                            title: calTitle,
-                            description: calDescription,
-                            location: calLocation,
-                            startAtIso: selectedSlot.startAt,
-                            endAtIso: selectedSlot.endAt,
-                          });
-                          downloadIcsFile(`consulta-${selectedDate}.ics`, ics);
-                        }}
-                        className="public-action inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800 transition-colors shadow-xs cursor-pointer"
-                      >
-                        <Download className="w-4 h-4 text-[var(--primary)] shrink-0" />
-                        <span>Apple / Outlook (.ics)</span>
-                      </button>
-                    </div>
-
-                    <div className="p-4 rounded-2xl bg-[var(--primary)]/[0.04] border border-[var(--primary)]/20 space-y-2">
-                      <span className="text-xs font-bold text-slate-900 block">
-                        O que fazer agora
-                      </span>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        {selectedModality === "ONLINE"
-                          ? "O link privativo da sala de vídeo ficará disponível em Minhas Consultas antes do início da sessão."
-                          : site?.address
-                          ? `Atendimento presencial em: ${site.address}. Chegue com alguns minutos de antecedência.`
-                          : "Confira o endereço e orientações completas no Portal do Paciente."}
-                      </p>
-                      <Link
-                        href="/paciente/anamnese"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--primary)] hover:underline pt-0.5"
-                      >
-                        <FileText className="w-3.5 h-3.5 shrink-0" />
-                        <span>Adiantar Ficha de Anamnese antes da sessão</span>
-                        <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Ações Finais */}
-              <div className="space-y-2.5 pt-2">
-                <Link href="/paciente" className="block w-full">
-                  <Button className="w-full h-12 rounded-xl text-sm font-semibold shadow-xs">
-                    Ir para Minhas Consultas
-                  </Button>
-                </Link>
-
-                <Link href="/" transitionTypes={["booking-back"]} className="block w-full">
-                  <Button variant="outline" className="w-full h-12 rounded-xl text-sm font-semibold border-slate-200">
-                    Voltar ao Início
-                  </Button>
-                </Link>
-              </div>
-            </div>
+            <Card>
+              <CardContent className="space-y-5 p-6 text-center">
+                <CheckCircle2 className="mx-auto size-10 text-[var(--primary)]" aria-hidden="true" />
+                <h1 className="text-2xl font-bold">Solicitação registrada</h1>
+                <p className="text-sm text-slate-600">O consultório recebeu seu pedido. O horário aguarda confirmação.</p>
+                {bookingResult.whatsappUrl && (
+                  <a href={bookingResult.whatsappUrl} className="block font-semibold text-[var(--primary)]">Abrir conversa no WhatsApp</a>
+                )}
+                <Link href="/" className="block text-sm underline">Voltar ao início</Link>
+              </CardContent>
+            </Card>
           ) : step === 1 ? (
             /* ================= ETAPA 1: ESCOLHA O SERVIÇO ================= */
             <div className="space-y-6">
@@ -1301,522 +850,57 @@ function BookingPageContent() {
               </div>
             </div>
           ) : step === 3 ? (
-            /* ================= ETAPA 3: IDENTIFICAÇÃO ================= */
-            !selectedService || !selectedSlot ? (
-              <div className="bg-white border border-slate-200/90 rounded-2xl p-6 text-center space-y-4 shadow-xs">
-                <p className="text-sm text-slate-600">Por favor, selecione primeiro um serviço e um horário.</p>
-                <Button onClick={() => setStep(1)} className="rounded-xl text-xs font-semibold">
-                  Selecionar Serviço
-                </Button>
-              </div>
-            ) : (
-            <div className="space-y-6">
-              <div className="text-center space-y-1">
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-                  Identificação
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-500">
-                  Acesse sua conta para concluir o agendamento.
-                </p>
-              </div>
-
-              {/* Pill Informativa da Consulta em Andamento */}
-              <div className="p-3 bg-slate-50/90 border border-slate-200/80 rounded-xl flex items-center justify-between gap-2 text-xs text-slate-700">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Calendar className="w-4 h-4 text-[var(--primary)] shrink-0" />
-                  <span className="truncate">
-                    <strong>{selectedService.name}</strong> • {formatBookingDate(selectedDate)} às {selectedSlot.formattedTime}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setStep(2)}
-                  className="public-action text-[var(--primary)] font-semibold hover:underline shrink-0"
-                >
-                  Alterar
-                </button>
-              </div>
-
-              {/* Caso o Paciente Já Esteja Logado */}
-              {currentUser ? (
-                <div className="bg-white border border-emerald-200/90 rounded-2xl p-5 shadow-xs space-y-4">
-                  <div className="flex items-center gap-2.5 text-emerald-700 font-semibold text-sm">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                    <span>Identificado com sucesso</span>
-                  </div>
-
-                  <div className="space-y-1 text-xs text-slate-600 bg-slate-50/70 p-3 rounded-xl border border-slate-200/60">
-                    <p className="break-words">
-                      Paciente: <strong className="text-slate-900 font-semibold">{currentUser.fullName || currentUser.name}</strong>
-                    </p>
-                    <p className="break-all">
-                      E-mail: <strong className="text-slate-900 font-semibold">{currentUser.email}</strong>
-                    </p>
-                  </div>
-
-                  <Button
-                    onClick={() => setStep(4)}
-                    className="w-full h-12 rounded-xl text-sm font-semibold shadow-xs gap-2"
-                  >
-                    <span>Continuar para Pagamento</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Button>
-
-                  <button
-                    type="button"
-                    onClick={handleLogoutAccount}
-                    className="public-action text-slate-500 hover:text-slate-800 underline text-center w-full block pt-1"
-                  >
-                    Não é você? Trocar de conta
-                  </button>
-                </div>
-              ) : (
-                /* Formulário Alternável: Já sou paciente vs Novo paciente */
-                <div data-flow-reveal className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
-                  {/* Segmented Control */}
-                  <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-xl gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode("login");
-                        setError(null);
-                      }}
-                      className={`public-action py-2 px-2.5 rounded-lg font-semibold transition-all cursor-pointer ${
-                        authMode === "login"
-                          ? "bg-white text-slate-900 shadow-xs font-bold"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      Já sou paciente
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode("register");
-                        setError(null);
-                      }}
-                      className={`public-action py-2 px-2.5 rounded-lg font-semibold transition-all cursor-pointer ${
-                        authMode === "register"
-                          ? "bg-white text-slate-900 shadow-xs font-bold"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      Novo paciente
-                    </button>
-                  </div>
-
-                  {/* 7.1 Login: Já sou paciente */}
-                  {authMode === "login" ? (
-                    <form onSubmit={handleLoginSubmit} className="space-y-4">
-                      <div className="space-y-1">
-                        <label className="block text-xs font-semibold text-slate-700">
-                          E-mail *
-                        </label>
-                        <div className="relative">
-                          <Input
-                            type="email"
-                            required
-                            placeholder="seu@email.com"
-                            value={loginEmail}
-                            onChange={(e) => setLoginEmail(e.target.value)}
-                            className="h-11 rounded-xl text-xs pl-9"
-                          />
-                          <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-3.5 pointer-events-none" />
-                        </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="block text-xs font-semibold text-slate-700">
-                          Senha *
-                        </label>
-                        <div className="relative">
-                          <Input
-                            type={showLoginPassword ? "text" : "password"}
-                            required
-                            placeholder="Sua senha de acesso"
-                            value={loginPassword}
-                            onChange={(e) => setLoginPassword(e.target.value)}
-                            className="h-11 rounded-xl text-xs pl-9 pr-10"
-                          />
-                          <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3.5 pointer-events-none" />
-                          <button
-                            type="button"
-                            onClick={() => setShowLoginPassword((prev) => !prev)}
-                            className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 p-1"
-                            aria-label={showLoginPassword ? "Ocultar senha" : "Ver senha"}
-                          >
-                            {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-between text-xs pt-1">
-                        <label className="flex items-center gap-2 cursor-pointer select-none text-slate-600">
-                          <input
-                            type="checkbox"
-                            checked={rememberMe}
-                            onChange={(e) => setRememberMe(e.target.checked)}
-                            className="rounded accent-[var(--primary)]"
-                          />
-                          <span>Lembrar de mim</span>
-                        </label>
-
-                        <Link
-                          href="/recuperar-senha"
-                          target="_blank"
-                          className="text-[var(--primary)] font-semibold hover:underline"
-                        >
-                          Esqueci minha senha
-                        </Link>
-                      </div>
-
-                      <Button
-                        type="submit"
-                        isLoading={isLoading}
-                        className="w-full h-12 rounded-xl text-sm font-semibold shadow-xs mt-2"
-                      >
-                        Entrar e Continuar
-                      </Button>
-                    </form>
-                  ) : (
-                    /* 7.2 Cadastro: Novo paciente (compartilhado com /cadastro e /login) */
-                    <PatientRegisterForm
-                      onSuccess={(user) => {
-                        setCurrentUser(user);
-                        setStep(4);
-                      }}
-                      submitLabel="Criar Conta e Continuar"
-                    />
+            <Card>
+              <CardContent className="p-5 sm:p-6">
+                <form className="space-y-4" onSubmit={(event) => { event.preventDefault();
+                  if (!fullName.trim()) { setError("Informe o nome do paciente."); return; }
+                  setError(null);
+                  setStep(4); }}>
+                  <h1 className="text-2xl font-bold">Dados do paciente</h1>
+                  <Input label="Nome do paciente *" value={fullName} onChange={(event) => setFullName(event.target.value)} required maxLength={160} autoComplete="name" />
+                  <Input label="E-mail (opcional)" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} autoComplete="email" />
+                  <Input label="WhatsApp (opcional)" type="tel" value={phone} onChange={(event) => setPhone(formatPhoneInput(event.target.value))} minLength={8} autoComplete="tel" />
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={isMinor} onChange={(event) => setIsMinor(event.target.checked)} />
+                    O paciente tem menos de 18 anos
+                  </label>
+                  {isMinor && (
+                    <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3">
+                      <legend className="px-1 text-sm font-semibold">Responsável legal</legend>
+                      <Input label="Nome do responsável *" value={guardian.fullName} required minLength={3} maxLength={160} onChange={(event) => setGuardian({ ...guardian, fullName: event.target.value })} />
+                      <Input label="CPF do responsável *" inputMode="numeric" value={guardian.cpf} required minLength={14} onChange={(event) => setGuardian({ ...guardian, cpf: formatCPFInput(event.target.value) })} />
+                      <Input label="Telefone do responsável *" type="tel" value={guardian.phone} required minLength={8} onChange={(event) => setGuardian({ ...guardian, phone: formatPhoneInput(event.target.value) })} />
+                    </fieldset>
                   )}
-                </div>
-              )}
-            </div>
-            )
-          ) : step === 4 ? (
-            /* ================= ETAPA 4: PAGAMENTO E CONCLUSÃO ================= */
-            !selectedService || !selectedSlot ? (
-              <div className="bg-white border border-slate-200/90 rounded-2xl p-6 text-center space-y-4 shadow-xs">
-                <p className="text-sm text-slate-600">Por favor, selecione primeiro um serviço e um horário.</p>
-                <Button onClick={() => setStep(1)} className="rounded-xl text-xs font-semibold">
-                  Selecionar Serviço
+                  <Button type="submit" className="w-full" disabled={holdRemainingMs === 0}>Revisar solicitação</Button>
+                </form>
+              </CardContent>
+            </Card>
+          ) : step === 4 && selectedService && selectedSlot ? (
+            <Card>
+              <CardContent className="space-y-5 p-6">
+                <h1 className="text-2xl font-bold">Resumo da solicitação</h1>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+                  <dt className="font-semibold">Paciente</dt><dd>{fullName}</dd>
+                  <dt className="font-semibold">Atendimento</dt><dd>{selectedService.name}</dd>
+                  <dt className="font-semibold">Horário</dt><dd>{formatBookingDate(selectedDate)} às {selectedSlot.formattedTime}</dd>
+                  <dt className="font-semibold">Modalidade</dt><dd>{selectedModality === "ONLINE" ? "On-line" : "Presencial"}</dd>
+                  <dt className="font-semibold">Valor</dt><dd>{selectedService.isFree || !selectedService.priceCents ? "Gratuito" : formatBRL(selectedService.priceCents)}</dd>
+                </dl>
+                <p className="text-sm text-slate-600">O consultório vai analisar o pedido e combinar os detalhes pelo WhatsApp.</p>
+                <Button onClick={handleBookingRequest} disabled={isLoading || holdRemainingMs === 0} isLoading={isLoading} className="w-full">
+                  {clinicWhatsApp ? "Enviar solicitação e abrir WhatsApp" : "Enviar solicitação"}
                 </Button>
-              </div>
-            ) : (
-            <div className="space-y-6">
-              <div className="text-center space-y-1">
-                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-                  Pagamento e Conclusão
-                </h1>
-                <p className="text-xs sm:text-sm text-slate-500">
-                  Revise os dados do agendamento, escolha a forma de pagamento e finalize.
-                </p>
-              </div>
-
-              {/* Card Resumo do Agendamento */}
-              <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
-                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider block">
-                  Resumo do Agendamento
-                </span>
-
-                <div className="space-y-2.5 text-xs text-slate-600">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Atendimento:</span>
-                    <span className="font-semibold text-slate-900">{selectedService.name}</span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Data e Horário:</span>
-                    <span className="font-semibold text-slate-900 capitalize">
-                      {formatDateLong(selectedDate)} às {selectedSlot.formattedTime}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Duração:</span>
-                    <span className="font-medium text-slate-900">{selectedService.durationMinutes} minutos</span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Formato:</span>
-                    <span className="font-medium text-slate-900">
-                      {selectedModality === "ONLINE" ? "Online (Vídeo)" : "Presencial (Consultório)"}
-                    </span>
-                  </div>
-
-                  {currentUser && (
-                    <div className="flex items-center justify-between pt-1 border-t border-slate-100">
-                      <span className="text-slate-500">Paciente:</span>
-                      <span className="font-semibold text-slate-900 truncate max-w-[200px]">
-                        {currentUser.fullName || currentUser.name}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Valor Total */}
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-sm font-semibold text-slate-700">Valor da Sessão:</span>
-                  <span className="text-lg font-bold text-[var(--primary)]">
-                    {selectedService.isFree || selectedService.priceCents === 0
-                      ? "Gratuito"
-                      : formatBRL(selectedService.priceCents)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Formas de Pagamento Habilitadas */}
-              {selectedService.isFree || selectedService.priceCents === 0 ? (
-                <div className="p-4 bg-emerald-50/70 border border-emerald-200/80 rounded-2xl flex items-center gap-3 text-xs text-emerald-800">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                  <span>
-                    Este atendimento é <strong>100% gratuito</strong>. Nenhuma cobrança financeira será realizada.
-                  </span>
-                </div>
-              ) : isPaymentUnavailable || availableGateways.length === 0 ? (
-                <div className="p-5 sm:p-6 bg-amber-500/10 border border-amber-500/30 rounded-2xl space-y-4">
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
-                      <AlertTriangle className="w-5 h-5" />
-                    </div>
-                    <div className="space-y-1.5 min-w-0 flex-1">
-                      <h2 className="text-sm font-bold text-slate-900">
-                        Estamos com problemas no pagamento no momento
-                      </h2>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        {paymentOutageMessage ||
-                          "No momento, todas as formas de pagamento automatizadas e presenciais estão temporariamente indisponíveis em nosso sistema. Por favor, entre em contato pelo WhatsApp do consultório para concluir seu agendamento."}
-                      </p>
-                    </div>
-                  </div>
-
-                  {(() => {
-                    const cleanPhone = (site?.whatsappNumber || "").replace(/\D/g, "");
-                    const targetPhone = cleanPhone.startsWith("55") ? cleanPhone : `55${cleanPhone}`;
-                    const whatsappMsg = `Olá! Gostaria de agendar ${selectedService.name} para ${formatDateLong(selectedDate)} às ${selectedSlot.formattedTime}. O sistema indicou manutenção temporária nos pagamentos, então gostaria de concluir por aqui!`;
-                    const whatsappUrl = cleanPhone ? `https://wa.me/${targetPhone}?text=${encodeURIComponent(whatsappMsg)}` : null;
-
-                    return whatsappUrl ? (
-                      <div className="pt-1">
-                        <a
-                          href={whatsappUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors"
-                        >
-                          <MessageSquare className="w-4 h-4 shrink-0" />
-                          <span>Entre em contato no WhatsApp</span>
-                        </a>
-                      </div>
-                    ) : null;
-                  })()}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                      Forma de Pagamento
-                    </h2>
-
-                    {/* Filtro por Método: Pix | Cartão | Presencial */}
-                    <div className="flex max-w-full flex-wrap items-center gap-1 bg-slate-100 p-0.5 rounded-xl text-[11px] font-semibold text-slate-600 self-start sm:self-auto">
-                      <button
-                        type="button"
-                        onClick={() => setPaymentFilter("ALL")}
-                        className={cn(
-                          "public-action px-2.5 py-1 rounded-lg transition-all",
-                          paymentFilter === "ALL" ? "bg-white text-slate-900 shadow-2xs font-bold" : "hover:text-slate-900"
-                        )}
-                      >
-                        Todas
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPaymentFilter("PIX");
-                          const onlineGw = availableGateways.find((g) => g.provider !== "IN_PERSON");
-                          if (onlineGw) setSelectedGateway(onlineGw.provider);
-                        }}
-                        className={cn(
-                          "public-action px-2 py-1 rounded-lg transition-all flex items-center gap-1",
-                          paymentFilter === "PIX" ? "bg-white text-emerald-700 shadow-2xs font-bold" : "hover:text-slate-900"
-                        )}
-                      >
-                        <PixBadgeIcon className="w-3 h-3" />
-                        <span>Pix</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPaymentFilter("CARD");
-                          const onlineGw = availableGateways.find((g) => g.provider !== "IN_PERSON");
-                          if (onlineGw) setSelectedGateway(onlineGw.provider);
-                        }}
-                        className={cn(
-                          "public-action px-2 py-1 rounded-lg transition-all flex items-center gap-1",
-                          paymentFilter === "CARD" ? "bg-white text-indigo-700 shadow-2xs font-bold" : "hover:text-slate-900"
-                        )}
-                      >
-                        <CreditCard className="w-3 h-3" />
-                        <span>Cartão</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPaymentFilter("IN_PERSON");
-                          const inPersonGw = availableGateways.find((g) => g.provider === "IN_PERSON");
-                          if (inPersonGw) setSelectedGateway("IN_PERSON");
-                        }}
-                        className={cn(
-                          "public-action px-2 py-1 rounded-lg transition-all flex items-center gap-1",
-                          paymentFilter === "IN_PERSON" ? "bg-white text-slate-900 shadow-2xs font-bold" : "hover:text-slate-900"
-                        )}
-                      >
-                        <Store className="w-3 h-3" />
-                        <span>Consultório</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {availableGateways
-                      .filter((gw) => gw.provider !== ("ASAAS" as any) && gw.provider !== ("PIX_DIRECT" as any))
-                      .filter((gw) => {
-                        if (paymentFilter === "ALL") return true;
-                        if (paymentFilter === "PIX") return gw.provider !== "IN_PERSON";
-                        if (paymentFilter === "CARD") return gw.provider !== "IN_PERSON";
-                        if (paymentFilter === "IN_PERSON") return gw.provider === "IN_PERSON";
-                        return true;
-                      })
-                      .map((gw) => {
-                        const isSelected = selectedGateway === gw.provider;
-                        const meta = getProviderMeta(gw.provider);
-
-                        return (
-                          <div
-                            key={gw.provider}
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => setSelectedGateway(gw.provider)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                setSelectedGateway(gw.provider);
-                              }
-                            }}
-                            className={`p-4 rounded-2xl border transition-all cursor-pointer select-none flex items-center justify-between gap-3.5 ${
-                              isSelected
-                                ? "border-[var(--primary)] bg-[var(--primary)]/[0.04] shadow-xs ring-1 ring-[var(--primary)]"
-                                : "border-slate-200 bg-white hover:border-slate-300"
-                            }`}
-                          >
-                            <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                              {/* Radio Seleção */}
-                              <div
-                                className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-all ${
-                                  isSelected
-                                    ? "bg-[var(--primary)] text-white"
-                                    : "border-2 border-slate-300 bg-white"
-                                }`}
-                              >
-                                {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
-                              </div>
-
-                              {/* Logo Original da Marca */}
-                              <PaymentProviderLogo provider={gw.provider} variant="icon" />
-
-                              {/* Informações e Badges Oficiais */}
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-xs font-bold text-slate-900">
-                                    {gw.name || meta.title}
-                                  </span>
-                                  {gw.isSandbox && (
-                                    <span className="text-[9px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.2 rounded-md">
-                                      Sandbox
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
-                                  {gw.instructions || meta.desc}
-                                </p>
-
-                                {/* Badges oficiais com ícones */}
-                                <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                                  {gw.provider !== "IN_PERSON" ? (
-                                    <>
-                                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
-                                        <PixBadgeIcon className="w-3 h-3" />
-                                        Pix Instantâneo
-                                      </span>
-                                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-md">
-                                        <CreditCard className="w-3 h-3 text-slate-500" />
-                                        Cartão de Crédito
-                                      </span>
-                                      {gw.provider === "INFINITEPAY" && (
-                                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-violet-700 bg-violet-50 border border-violet-200 px-1.5 py-0.5 rounded-md">
-                                          Apple Pay & G Pay
-                                        </span>
-                                      )}
-                                    </>
-                                  ) : (
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
-                                      <Store className="w-3 h-3" />
-                                      Acerto no Consultório
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-
-                            {gw.isDefault && (
-                              <span className="text-[10px] font-bold text-[var(--primary)] bg-[var(--primary)]/10 px-2 py-0.5 rounded-full shrink-0">
-                                Padrão
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })}
-                  </div>
-                </div>
-              )}
-
-              {/* Botão de Confirmação Final */}
-              <div className="space-y-3 pt-2">
-                <Button
-                  onClick={handleConfirmBooking}
-                  disabled={
-                    !currentUser ||
-                    (!selectedService.isFree &&
-                      selectedService.priceCents > 0 &&
-                      (isPaymentUnavailable || availableGateways.length === 0))
-                  }
-                  isLoading={isLoading}
-                  className="w-full h-12 rounded-xl text-sm font-semibold shadow-xs"
-                >
-                  Confirmar Agendamento
-                </Button>
-
-                {!selectedService.isFree &&
-                  selectedService.priceCents > 0 &&
-                  (isPaymentUnavailable || availableGateways.length === 0) && (
-                    <p className="text-[11px] text-amber-700 dark:text-amber-400 text-center font-medium">
-                      O agendamento online está temporariamente pausado pois os meios de pagamento estão em manutenção. Entre em contato via WhatsApp.
-                    </p>
-                  )}
-
-                <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Ambiente seguro com criptografia de ponta a ponta</span>
-                </div>
-              </div>
-            </div>
-            )
+                {!clinicWhatsApp && <p className="text-sm text-slate-600">O WhatsApp do consultório ainda não está configurado.</p>}
+                <button type="button" className="block w-full text-center text-sm underline" onClick={() => setStep(3)}>Editar dados</button>
+              </CardContent>
+            </Card>
           ) : null}
         </div>
       </main>
 
       {/* Barra Sticky Mobile no Polegar (Lei de Fitts — 02/18) */}
-      {!isConfirmed && (step === 1 || step === 2 || step === 4) && (
+      {!isConfirmed && (step === 1 || step === 2) && (
         <div className="booking-mobile-actions sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-3 shadow-lg">
           {step === 1 && (
             <div className="flex items-center gap-3">
@@ -1869,32 +953,6 @@ function BookingPageContent() {
             </div>
           )}
 
-          {step === 4 && selectedService && (
-            <div className="flex items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] text-slate-500 truncate">Total da sessão</p>
-                <p className="text-sm font-bold text-[var(--primary)] tabular-nums">
-                  {selectedService.isFree || selectedService.priceCents === 0
-                    ? "Gratuito"
-                    : formatBRL(selectedService.priceCents)}
-                </p>
-              </div>
-              <Button
-                onClick={handleConfirmBooking}
-                disabled={
-                  !currentUser ||
-                  holdRemainingMs === 0 ||
-                  (!selectedService.isFree &&
-                    selectedService.priceCents > 0 &&
-                    (isPaymentUnavailable || availableGateways.length === 0))
-                }
-                isLoading={isLoading}
-                className="h-11 px-5 rounded-xl text-xs font-semibold shrink-0"
-              >
-                Confirmar
-              </Button>
-            </div>
-          )}
         </div>
       )}
 

@@ -31,6 +31,7 @@ export async function expireStaleOnlinePayments(): Promise<number> {
       status: { in: ["PENDING", "REJECTED"] },
       method: { in: ["INFINITEPAY", "MERCADO_PAGO", "PAGBANK"] },
       createdAt: { lt: cutoff },
+      adminCheckout: false,
     },
     include: {
       appointment: {

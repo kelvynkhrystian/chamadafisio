@@ -108,17 +108,14 @@ test("4. Endpoint Público de Opções de Pagamento (/api/payments/options)", as
   assert.ok(src.includes("export async function GET"), "Deve exportar método GET");
 });
 
-test("5. Seleção e Confirmação de Agendamento com Gateway Selecionado (/api/booking/confirm)", async () => {
-  const confirmRoutePath = path.join(process.cwd(), "src", "app", "api", "booking", "confirm", "route.ts");
-  assert.ok(fs.existsSync(confirmRoutePath), "src/app/api/booking/confirm/route.ts deve existir");
-
-  const src = fs.readFileSync(confirmRoutePath, "utf-8");
-  assert.ok(src.includes("gatewayProvider"), "Deve aceitar gatewayProvider no schema de confirmação");
-  assert.ok(src.includes("MERCADO_PAGO"), "Deve suportar MERCADO_PAGO no schema");
-  assert.ok(src.includes("ASAAS"), "Deve suportar ASAAS no schema");
-  assert.ok(src.includes("PAGBANK"), "Deve suportar PAGBANK no schema");
-  assert.ok(src.includes("IN_PERSON"), "Deve suportar IN_PERSON no schema");
-  assert.ok(src.includes("pixQrCode"), "Deve retornar dados de Pix QR Code quando gerado");
+test("5. Solicitação pública pendente e checkout pelo administrador", () => {
+  const booking = fs.readFileSync(path.join(process.cwd(), "src/app/api/booking/confirm/route.ts"), "utf8");
+  const checkout = fs.readFileSync(path.join(process.cwd(), "src/app/api/payments/[id]/pay/route.ts"), "utf8");
+  assert.match(booking, /createAtomicAppointment/);
+  assert.match(booking, /PENDING_CONFIRMATION/);
+  assert.doesNotMatch(booking, /gatewayProvider|createPayment/);
+  assert.match(checkout, /requireAdmin\(\)/);
+  assert.match(checkout, /checkoutUrl/);
 });
 
 test("6. Idempotência e Desduplicação de Webhooks com PaymentWebhookEvent", async () => {
@@ -243,10 +240,7 @@ test("10. Interface do Usuário: Abas de Integrações, Financeiro e Agendamento
   assert.ok(financeiroSrc.includes("handleProcessRefund"), "Deve conter submissão de estorno");
   assert.ok(financeiroSrc.includes("gatewayProvider"), "Modal de estorno deve exibir provider do gateway");
 
-  // Página pública /agendar
-  const agendarPath = path.join(process.cwd(), "src", "app", "agendar", "page.tsx");
-  const agendarSrc = fs.readFileSync(agendarPath, "utf-8");
-  assert.ok(agendarSrc.includes("/api/payments/options"), "Deve consultar opções de pagamento ativas");
-  assert.ok(agendarSrc.includes("availableGateways"), "Deve armazenar e iterar sobre gateways ativos");
-  assert.ok(agendarSrc.includes("pixQrCode"), "Deve exibir caixa de Pix Copia e Cola");
+  const booking = fs.readFileSync(path.join(process.cwd(), "src/app/agendar/page.tsx"), "utf8");
+  assert.match(booking, /Enviar solicitação e abrir WhatsApp/);
+  assert.doesNotMatch(booking, /api\/payments\/options|pixQrCode/);
 });

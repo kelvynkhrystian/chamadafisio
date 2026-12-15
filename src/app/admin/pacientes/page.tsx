@@ -253,7 +253,7 @@ export default function AdminPatientsPage() {
           />
         </div>
 
-        <HorizontalSubnav aria-label="Status dos pacientes" activeValue={statusFilter}>
+        <HorizontalSubnav fitMobile aria-label="Status dos pacientes" activeValue={statusFilter}>
           {[
             { id: "ACTIVE", label: "Ativos" },
             { id: "ARCHIVED", label: "Arquivados" },

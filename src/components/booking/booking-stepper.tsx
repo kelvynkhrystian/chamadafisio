@@ -11,7 +11,7 @@ const STEPS = [
   { num: 1, label: "Serviço" },
   { num: 2, label: "Data e Horário" },
   { num: 3, label: "Identificação" },
-  { num: 4, label: "Pagamento" },
+  { num: 4, label: "Resumo" },
 ] as const;
 
 export function BookingStepper({ currentStep, onStepClick }: BookingStepperProps) {

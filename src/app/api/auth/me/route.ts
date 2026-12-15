@@ -32,36 +32,5 @@ export async function GET() {
     });
   }
 
-  if (session.role === "PATIENT") {
-    const patient = await prisma.patient.findUnique({
-      where: { id: session.userId },
-      select: {
-        id: true,
-        fullName: true,
-        email: true,
-        phone: true,
-        cpf: true,
-        birthDate: true,
-        isMinor: true,
-        gender: true,
-        address: true,
-        emergencyContact: true,
-        mustChangePassword: true,
-        isActive: true,
-        guardians: true,
-      },
-    });
-
-    if (!patient || !patient.isActive) {
-      return NextResponse.json({ authenticated: false }, { status: 401 });
-    }
-
-    return NextResponse.json({
-      authenticated: true,
-      role: "PATIENT",
-      user: patient,
-    });
-  }
-
   return NextResponse.json({ authenticated: false }, { status: 401 });
 }

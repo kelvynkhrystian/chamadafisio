@@ -298,7 +298,7 @@ export function MiniSiteHeader({
   const hasDashboardAccess = user?.role === "ADMIN" || user?.role === "PATIENT";
   const firstName = user ? extractFirstName(user.name) : "";
   const initials = user ? getUserInitials(user.name) : "";
-  const dashboardUrl = user?.role === "ADMIN" ? "/admin" : "/paciente";
+  const dashboardUrl = "/admin";
 
   const mobileNavItems = [
     { id: "inicio", label: "Início", icon: Home },

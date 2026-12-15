@@ -2,10 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import {
-  findAdminByEmailResilient,
-  findPatientByEmailResilient,
-} from "@/lib/auth-lookup";
+import { findAdminByEmailResilient } from "@/lib/auth-lookup";
 import { resolvePublicOrigin } from "@/lib/public-origin";
 import { hasAdminSetupCode } from "@/lib/admin-setup-code";
 import { sendNotification } from "@/lib/notifications";
@@ -92,16 +89,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Busca paciente ou admin (com fallback automático para registros legados/chave alternativa)
-    const [patientLookup, adminLookup] = await Promise.all([
-      findPatientByEmailResilient(normalizedEmail),
-      findAdminByEmailResilient(normalizedEmail),
-    ]);
-    const patient = patientLookup?.patient ?? null;
-    const admin = adminLookup?.admin ?? null;
-
-    const targetUser = patient || admin;
-    const userName = patient ? patient.fullName : admin ? admin.name : null;
+    const targetUser = (await findAdminByEmailResilient(normalizedEmail))?.admin;
+    const userName = targetUser?.name;
 
     if (targetUser && userName) {
       const resetToken = crypto.randomBytes(32).toString("hex");
@@ -117,7 +106,7 @@ export async function POST(req: NextRequest) {
         data: {
           email: normalizedEmail,
           tokenHash,
-          role: targetUser.id === patient?.id ? "PATIENT" : "ADMIN",
+          role: "ADMIN",
           expiresAt: new Date(Date.now() + 15 * 60 * 1000),
           ipAddress: req.headers.get("x-forwarded-for") || "127.0.0.1",
         },
@@ -131,8 +120,7 @@ export async function POST(req: NextRequest) {
         channel: "EMAIL",
         templateType: "APPOINTMENT_CREATED",
         messageType: "PASSWORD_RECOVERY",
-        subject: "Recuperação de Senha — PSI",
-        patientId: patient?.id,
+        subject: "Recuperação de Senha — Chamada Fisio",
         variables: {
           patientName: userName,
           professionalName: availability.clinicContact.clinicName,
@@ -144,9 +132,9 @@ export async function POST(req: NextRequest) {
       await prisma.auditLog.create({
         data: {
           userId: targetUser.id,
-          userRole: patient ? "PATIENT" : "ADMIN",
+          userRole: "ADMIN",
           action: "PASSWORD_RECOVERY_REQUESTED",
-          resource: patient ? "Patient" : "AdminAccount",
+          resource: "AdminAccount",
           resourceId: targetUser.id,
           details: JSON.stringify({
             channel: "EMAIL",

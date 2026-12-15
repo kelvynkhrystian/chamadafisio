@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { provisionVideoMeeting } from "@/lib/video-provider";
 import { dispatchNotification } from "@/lib/notifications";
 import { isRestoreInProgress, RESTORE_MAINTENANCE_MESSAGE } from "@/lib/backup";
 import { isAppointmentPaymentOutstanding } from "@/lib/appointment-payment";
@@ -69,8 +70,13 @@ export async function PATCH(
         );
       }
     }
-    if (targetStatus === "CONFIRMED" && isAppointmentPaymentOutstanding(appointment.payment)) {
+    if (targetStatus === "CONFIRMED" && !appointment.publicRequest && isAppointmentPaymentOutstanding(appointment.payment)) {
       return NextResponse.json({ error: unpaidAppointmentMessage }, { status: 409 });
+    }
+
+    const awaitingReview = appointment.publicRequest && appointment.status === "PENDING_CONFIRMATION";
+    if (awaitingReview && !["CONFIRMED", "CANCELLED", "PENDING_CONFIRMATION"].includes(targetStatus)) {
+      return NextResponse.json({ error: "Aceite ou recuse a solicitação antes de atualizar a consulta." }, { status: 409 });
     }
 
     const now = new Date();
@@ -83,7 +89,7 @@ export async function PATCH(
 
     // Se o pedido for de cancelamento, calcula se é tardio
     if (targetStatus === "CANCELLED" || targetStatus === "LATE_CANCELLED") {
-      if (msUntilAppointment < noticeLimitMs) {
+      if (!awaitingReview && msUntilAppointment < noticeLimitMs) {
         finalStatus = "LATE_CANCELLED";
         isLate = true;
       } else {
@@ -98,7 +104,7 @@ export async function PATCH(
         where: {
           id,
           status: appointment.status,
-          ...(finalStatus === "CONFIRMED" ? {
+          ...(finalStatus === "CONFIRMED" && !appointment.publicRequest ? {
             OR: [
               { payment: { is: null } },
               { payment: { is: { status: "APPROVED" } } },
@@ -116,6 +122,13 @@ export async function PATCH(
           noShowHandled: finalStatus === "NO_SHOW" ? true : false,
         },
       });
+
+      if (appointment.publicRequest && appointment.status === "PENDING_CONFIRMATION" && finalStatus === "CONFIRMED" && appointment.modality === "ONLINE" && !appointment.meetingUrlSnapshot) {
+        await provisionVideoMeeting({
+          tx, appointmentId: id, patientName: appointment.patient.fullName,
+          serviceName: appointment.service.name, startAt: appointment.startAt, endAt: appointment.endAt,
+        });
+      }
 
       // Se for cancelamento e houver ação de estorno (exclusivo para ADMIN em pagamento aprovado)
       if (

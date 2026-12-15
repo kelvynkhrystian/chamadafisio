@@ -16,7 +16,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   UserCheck,
-  LogIn,
   ExternalLink,
   MapPin,
   Info,
@@ -59,7 +58,6 @@ export default function VirtualConsultationPage({
   const [meeting, setMeeting] = useState<MeetingData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [requiresLogin, setRequiresLogin] = useState(false);
   const [inCall, setInCall] = useState(false);
 
   const fetchMeetingAccess = () => {
@@ -68,13 +66,9 @@ export default function VirtualConsultationPage({
         const data = await res.json();
         if (!res.ok) {
           setError(data.error || "Acesso não autorizado ou indisponível.");
-          if (data.requiresLogin || res.status === 401) {
-            setRequiresLogin(true);
-          }
         } else {
           setMeeting(data);
           setError(null);
-          setRequiresLogin(false);
         }
         setIsLoading(false);
       })
@@ -115,20 +109,9 @@ export default function VirtualConsultationPage({
             {error || "O link de acesso à teleconsulta é inválido ou expirou."}
           </CardDescription>
           <div className="pt-2">
-            {requiresLogin ? (
-              <Link href={`/login?redirect=/consulta-virtual/${token}`} className="block sm:inline-block">
-                <Button size="sm" className="w-full sm:w-auto gap-2 text-xs">
-                  <LogIn className="h-4 w-4" />
-                  <span>Fazer Login para Entrar</span>
-                </Button>
-              </Link>
-            ) : (
-              <Link href="/login" className="block sm:inline-block">
-                <Button size="sm" className="w-full sm:w-auto mt-2 text-xs">
-                  Acessar Minha Conta
-                </Button>
-              </Link>
-            )}
+            <Link href="/" className="block sm:inline-block">
+              <Button size="sm" className="w-full sm:w-auto text-xs">Voltar ao início</Button>
+            </Link>
           </div>
         </Card>
       </div>
@@ -136,7 +119,7 @@ export default function VirtualConsultationPage({
   }
 
   const { appointment } = meeting;
-  const backHref = meeting.currentUserRole === "ADMIN" ? "/admin/agenda" : "/paciente";
+  const backHref = meeting.currentUserRole === "ADMIN" ? "/admin/agenda" : "/";
   const clinicLogo = meeting.branding?.logoUrl || MARIANA_HEADER_LOGO;
   const clinicName = publicBrandName(meeting.branding?.clinicName) || publicBrandName(appointment.professionalName) || CHAMADA_FISIO;
 
@@ -251,9 +234,9 @@ export default function VirtualConsultationPage({
               </div>
 
               <div className="pt-2">
-                <Link href={meeting.currentUserRole === "ADMIN" ? "/admin/agenda" : "/paciente"} className="block">
+                <Link href={meeting.currentUserRole === "ADMIN" ? "/admin/agenda" : "/"} className="block">
                   <Button variant="outline" className="w-full text-xs">
-                    {meeting.currentUserRole === "ADMIN" ? "Voltar à Agenda" : "Voltar ao Meu Painel"}
+                    {meeting.currentUserRole === "ADMIN" ? "Voltar à Agenda" : "Voltar ao início"}
                   </Button>
                 </Link>
               </div>

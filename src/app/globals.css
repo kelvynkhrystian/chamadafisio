@@ -876,7 +876,7 @@ html[data-home-preload] .minisite-root:has(.psi-preloader:is([data-preloader-sta
 .minisite-root,
 .public-flow-root {
   --public-action-font-size: 17px;
-  --public-accent-soft: color-mix(in srgb, var(--primary) 8%, white);
+  --public-accent-soft: var(--primary-tint, color-mix(in srgb, var(--primary) 8%, white));
   --public-accent-tint: color-mix(in srgb, var(--primary) 16%, white);
   --public-accent-border: color-mix(in srgb, var(--primary) 50%, white);
   --public-accent-ink: color-mix(in srgb, var(--primary) 30%, #171717);
@@ -1031,5 +1031,84 @@ html[data-home-preload] .minisite-root:has(.psi-preloader:is([data-preloader-sta
 
   .public-flow-root > main {
     max-width: none;
+  }
+}
+
+
+/* On light surfaces, use the dark shade of the configured theme for text. */
+:is(.text-\[\#171717\], .text-\[\#202020\], .text-black, .text-slate-900, .text-neutral-900, .text-primary, [class~="text-[var(--primary)]"]):where(:not(.dark *, [data-theme="dark"] *), [data-theme="light"] *, .minisite-root *) {
+  color: var(--primary-text, var(--foreground));
+}
+
+/* Visible checkboxes use the app's switch visuals and keep native form behavior. */
+input[type="checkbox"]:not(.sr-only, [hidden]) {
+  appearance: none;
+  display: inline-grid;
+  inline-size: 2.5rem;
+  block-size: 1.375rem;
+  flex: none;
+  align-content: center;
+  margin-inline: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: #d4d4d4;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+:is(.dark, [data-theme="dark"]) input[type="checkbox"]:not(.sr-only, [hidden]) {
+  background: #525252;
+}
+
+input[type="checkbox"]:not(.sr-only, [hidden])::before {
+  content: "";
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+  transition: transform 150ms ease;
+}
+
+input[type="checkbox"]:not(.sr-only, [hidden]):is(:checked, :indeterminate) {
+  background: var(--button-bg, var(--primary));
+}
+
+input[type="checkbox"]:not(.sr-only, [hidden]):checked::before {
+  transform: translateX(1.125rem);
+}
+
+input[type="checkbox"]:not(.sr-only, [hidden]):indeterminate::before {
+  transform: translateX(0.5625rem);
+}
+
+input[type="checkbox"]:not(.sr-only, [hidden]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+input[type="checkbox"]:not(.sr-only, [hidden]):disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  input[type="checkbox"]:not(.sr-only, [hidden]) {
+    outline: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  input[type="checkbox"]:not(.sr-only, [hidden]):is(:checked, :indeterminate) {
+    background: Highlight;
+  }
+
+  input[type="checkbox"]:not(.sr-only, [hidden])::before {
+    background: CanvasText;
+  }
+
+  input[type="checkbox"]:not(.sr-only, [hidden]):is(:checked, :indeterminate)::before {
+    background: HighlightText;
   }
 }

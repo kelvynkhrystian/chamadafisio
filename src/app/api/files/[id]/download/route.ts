@@ -2,57 +2,24 @@ import { NextRequest, NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await requireAuth();
+    await requireAdmin();
     const { id } = await params;
     const { searchParams } = new URL(req.url);
     const isInlineView = searchParams.get("view") === "inline" || searchParams.get("inline") === "true";
 
     const file = await prisma.storedFile.findUnique({
       where: { id },
-      include: {
-        shares: {
-          where: {
-            patientId: session.userId,
-          },
-        },
-      },
     });
 
     if (!file) {
       return NextResponse.json({ error: "Arquivo não encontrado." }, { status: 404 });
-    }
-
-    // Validação estrita para Pacientes (LGPD & Sigilo)
-    if (session.role === "PATIENT") {
-      const share = file.shares[0];
-
-      if (!share) {
-        return NextResponse.json(
-          { error: "Acesso não autorizado. Este documento não foi compartilhado com sua conta." },
-          { status: 403 }
-        );
-      }
-
-      if (!share.canDownload || share.revokedAt) {
-        return NextResponse.json(
-          { error: "O acesso a este documento foi revogado pelo profissional." },
-          { status: 403 }
-        );
-      }
-
-      if (share.expiresAt && share.expiresAt < new Date()) {
-        return NextResponse.json(
-          { error: "O prazo de compartilhamento deste documento expirou." },
-          { status: 403 }
-        );
-      }
     }
 
     const baseDir = path.resolve(process.cwd(), process.env.STORAGE_DIR || "storage/uploads");
@@ -87,7 +54,7 @@ export async function GET(
       );
     }
   } catch (error: unknown) {
-    if (error instanceof Error && error.message === "UNAUTHORIZED") {
+    if (error instanceof Error && ["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)) {
       return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
     }
     console.error("Erro no download de arquivo:", error);

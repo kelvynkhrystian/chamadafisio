@@ -3,10 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/auth";
-import {
-  findAdminByEmailResilient,
-  findPatientByEmailResilient,
-} from "@/lib/auth-lookup";
+import { findAdminByEmailResilient } from "@/lib/auth-lookup";
 
 const resetPasswordSchema = z.object({
   email: z.string().email("E-mail inválido"),
@@ -89,43 +86,7 @@ export async function POST(req: NextRequest) {
         }),
       ]);
     } else {
-      const patientLookup = await findPatientByEmailResilient(normalizedEmail);
-      const patient = patientLookup?.patient ?? null;
-
-      if (!patient) {
-        return NextResponse.json({ error: "Conta não encontrada." }, { status: 404 });
-      }
-
-      await prisma.$transaction([
-        prisma.patient.update({
-          where: { id: patient.id },
-          data: {
-            email: normalizedEmail,
-            passwordHash: newHash,
-            mustChangePassword: false,
-            failedLogins: 0,
-            lockedUntil: null,
-          },
-        }),
-        prisma.passwordResetToken.update({
-          where: { id: resetRecord.id },
-          data: { usedAt: now },
-        }),
-        prisma.passwordResetToken.deleteMany({
-          where: { email: normalizedEmail, id: { not: resetRecord.id } },
-        }),
-        prisma.auditLog.create({
-          data: {
-            userId: patient.id,
-            userRole: "PATIENT",
-            action: "PASSWORD_RESET_COMPLETED",
-            resource: "Patient",
-            resourceId: patient.id,
-            details: JSON.stringify({ method: "PASSWORD_RESET_TOKEN" }),
-            ipAddress,
-          },
-        }),
-      ]);
+      return NextResponse.json({ error: "Link de recuperação inválido." }, { status: 400 });
     }
 
     return NextResponse.json({

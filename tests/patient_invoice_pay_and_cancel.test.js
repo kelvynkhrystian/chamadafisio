@@ -51,14 +51,14 @@ const mpMod = loadTsModule(
   path.join(process.cwd(), "src/lib/payments/providers/mercado-pago.ts")
 );
 
-test("Faturas do Paciente (Modal Limpo + Logos Originais), Webhooks (Confirmado/Cancelado) e Reserva 30min", async (t) => {
-  await t.test("1. Rotas /api/payments/[id]/pay e /cancel validam auth, Zod, titularidade e removem QR fake", () => {
+test("Checkout administrativo, webhooks e prazo da reserva pública", async (t) => {
+  await t.test("1. Rotas de pagamento protegidas e checkout sem QR fake", () => {
     const payRoute = fs.readFileSync(
       path.resolve(process.cwd(), "src/app/api/payments/[id]/pay/route.ts"),
       "utf-8"
     );
-    assert.match(payRoute, /requireAuth\(\)/);
-    assert.match(payRoute, /session\.role === "PATIENT" && payment\.patientId !== session\.userId/);
+    assert.match(payRoute, /requireAdmin\(\)/);
+    assert.match(payRoute, /forAppointment: z.boolean/);
     assert.match(payRoute, /checkoutMode:\s*"CHECKOUT"/);
     assert.match(payRoute, /isFakeSandboxPix/);
     assert.match(payRoute, /PAYMENT_CHECKOUT_INITIATED/);
@@ -173,64 +173,24 @@ test("Faturas do Paciente (Modal Limpo + Logos Originais), Webhooks (Confirmado/
     assert.match(webhookHandler, /ADMIN_APPOINTMENT_CANCELLED/);
   });
 
-  await t.test("4. Modal do paciente usa PaymentProviderLogo, botão Pagar + Fechar, sem QR Code fake e sem Gerar novo link", () => {
-    const patientFinancePage = fs.readFileSync(
-      path.resolve(process.cwd(), "src/app/paciente/financeiro/page.tsx"),
-      "utf-8"
-    );
-    assert.match(patientFinancePage, /PaymentProviderLogo/);
-    assert.match(patientFinancePage, />\s*Pagar\s*</);
-    assert.match(patientFinancePage, />\s*Fechar\s*</);
-    assert.doesNotMatch(patientFinancePage, /Gerar novo link/);
-    assert.doesNotMatch(patientFinancePage, /Pagamento via Pix/);
-    assert.doesNotMatch(patientFinancePage, /00000000000/);
-
-    const agendarPage = fs.readFileSync(
-      path.resolve(process.cwd(), "src/app/agendar/page.tsx"),
-      "utf-8"
-    );
-    assert.match(agendarPage, /!confirmedPayment\.pixQrCode\.includes\("00000000000"\)/);
+  await t.test("4. Solicitação pública sem acesso à fatura ou ao checkout", () => {
+    const page = fs.readFileSync(path.resolve(process.cwd(), "src/app/agendar/page.tsx"), "utf8");
+    assert.match(page, /Resumo da solicitação/);
+    assert.doesNotMatch(page, /\/paciente\/financeiro|checkoutUrl|pixQrCode/);
   });
 
-  await t.test("5. Reserva temporária (draft hold) configurada para 30 minutos (meia hora) em API, motor e UI", () => {
-    const draftHoldRoute = fs.readFileSync(
-      path.resolve(process.cwd(), "src/app/api/booking/draft-hold/route.ts"),
-      "utf-8"
-    );
-    assert.match(draftHoldRoute, /holdExpiryMinutes:\s*30/);
-
-    const scheduleLib = fs.readFileSync(
-      path.resolve(process.cwd(), "src/lib/schedule.ts"),
-      "utf-8"
-    );
-    assert.match(scheduleLib, /holdExpiryMinutes\s*=\s*30/);
-
-    const agendarPage = fs.readFileSync(
-      path.resolve(process.cwd(), "src/app/agendar/page.tsx"),
-      "utf-8"
-    );
-    assert.match(agendarPage, /30 \* 60 \* 1000/);
-
-    const businessRules = fs.readFileSync(
-      path.resolve(process.cwd(), "docs/BUSINESS_RULES.md"),
-      "utf-8"
-    );
-    assert.match(businessRules, /validade de \*\*30 minutos\*\*/);
+  await t.test("5. Reserva de 15 minutos com prazo retornado pela API", () => {
+    const draft = fs.readFileSync(path.resolve(process.cwd(), "src/app/api/booking/draft-hold/route.ts"), "utf8");
+    const page = fs.readFileSync(path.resolve(process.cwd(), "src/app/agendar/page.tsx"), "utf8");
+    const policy = fs.readFileSync(path.resolve(process.cwd(), "docs/BUSINESS_RULES.md"), "utf8");
+    assert.match(draft, /holdExpiryMinutes:\s*15/);
+    assert.match(page, /data\?\.expiresAt/);
+    assert.match(policy, /AppointmentHold` de 15 minutos/);
   });
 
-  await t.test("6. Redirecionamento direto ao checkout após agendar, contagem regressiva 30min e mensagem Allowlist PagBank", () => {
-    const agendarPage = fs.readFileSync(
-      path.resolve(process.cwd(), "src/app/agendar/page.tsx"),
-      "utf-8"
-    );
-    assert.match(agendarPage, /window\.location\.assign\(data\.payment\.checkoutUrl\)/);
-
-    const patientFinancePage = fs.readFileSync(
-      path.resolve(process.cwd(), "src/app/paciente/financeiro/page.tsx"),
-      "utf-8"
-    );
-    assert.match(patientFinancePage, /paymentExpiresAt/);
-    assert.match(patientFinancePage, /Pagar em /);
+  await t.test("6. Handoff ao WhatsApp e expiração restrita ao checkout legado", () => {
+    const page = fs.readFileSync(path.resolve(process.cwd(), "src/app/agendar/page.tsx"), "utf8");
+    assert.match(page, /window\.location\.assign\(whatsappUrl\)/);
 
     const expirationMod = fs.readFileSync(
       path.resolve(process.cwd(), "src/lib/payments/expiration.ts"),
@@ -238,6 +198,7 @@ test("Faturas do Paciente (Modal Limpo + Logos Originais), Webhooks (Confirmado/
     );
     assert.match(expirationMod, /ONLINE_PAYMENT_WINDOW_MINUTES = 30/);
     assert.match(expirationMod, /expireStaleOnlinePayments/);
+    assert.match(expirationMod, /adminCheckout: false/);
 
     const pagbankCode = fs.readFileSync(
       path.resolve(process.cwd(), "src/lib/payments/providers/pagbank.ts"),

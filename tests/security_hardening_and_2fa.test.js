@@ -126,7 +126,7 @@ test("2. Magic bytes: bloqueia spoofing de extensão/MIME, arquivos vazios, HTML
 // ============================================================================
 // 2. BLOQUEIO DO PAGAMENTO SIMULADO EM PRODUÇÃO E VALIDAÇÃO NO UPLOAD
 // ============================================================================
-test("3. Pagamento simulado bloqueado estritamente em produção e rota /api/booking/confirm protegida", () => {
+test("3. Regras de simulação, solicitação pública sem cobrança e upload protegido", () => {
   assert.strictEqual(fileValidation.isSimulatedPaymentAllowed("production"), false);
   assert.strictEqual(fileValidation.isSimulatedPaymentAllowed("development"), true);
   assert.strictEqual(fileValidation.isSimulatedPaymentAllowed("test"), true);
@@ -135,19 +135,9 @@ test("3. Pagamento simulado bloqueado estritamente em produção e rota /api/boo
     path.join(root, "src", "app", "api", "booking", "confirm", "route.ts"),
     "utf8"
   );
-  assert.ok(
-    bookingConfirmSrc.includes("isSimulatedPaymentAllowed"),
-    "booking/confirm deve importar e consultar isSimulatedPaymentAllowed()"
-  );
-  assert.ok(
-    bookingConfirmSrc.includes('chosenProvider === "ONLINE_SIMULATED"') &&
-      bookingConfirmSrc.includes("status: 403"),
-    "booking/confirm deve rejeitar ONLINE_SIMULATED em produção com HTTP 403"
-  );
-  assert.ok(
-    bookingConfirmSrc.includes('paymentMethod: z.string().optional().default("IN_PERSON")'),
-    "Padrão de paymentMethod não deve mais ser ONLINE_SIMULATED"
-  );
+  assert.match(bookingConfirmSrc, /bookingRequestSchema/);
+  assert.match(bookingConfirmSrc, /PENDING_CONFIRMATION/);
+  assert.doesNotMatch(bookingConfirmSrc, /ONLINE_SIMULATED|gatewayProvider|createPayment/);
 
   const uploadSrc = fs.readFileSync(
     path.join(root, "src", "app", "api", "files", "upload", "route.ts"),

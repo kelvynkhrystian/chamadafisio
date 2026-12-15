@@ -246,7 +246,7 @@ export default function AdminFormsPage() {
             />
           </div>
 
-          <HorizontalSubnav aria-label="Status dos formulários" activeValue={statusFilter}>
+          <HorizontalSubnav fitMobile aria-label="Status dos formulários" activeValue={statusFilter}>
             {filterTabs.map((tab) => {
               const active = statusFilter === tab.key;
               return (

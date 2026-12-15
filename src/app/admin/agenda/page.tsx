@@ -5,6 +5,7 @@ import React, { useEffect, useState, useMemo, useRef, useCallback } from "react"
 import Link from "next/link";
 import { AppointmentList, describeAgendaStatus, describeAppointmentPayment } from "@/components/admin/appointment-list";
 import { AdminPatientRegistrationForm, type RegisteredPatient } from "@/components/admin/patient-registration-form";
+import { buildWhatsAppLink } from "@/lib/phone-utils";
 import { isAppointmentPaymentOutstanding } from "@/lib/appointment-payment";
 import { animateTabContent } from "@/lib/animation/gsap";
 import {
@@ -14,6 +15,7 @@ import {
   formatAppointmentStatus,
   formatModality,
   toLocalDateString,
+  zonedTimeToUtc,
   formatBRL,
   resolveMeetingEntryHref,
 } from "@/lib/utils";
@@ -94,7 +96,9 @@ interface AppointmentItem {
   modality: "PRESENTIAL" | "ONLINE" | "BOTH";
   status: "PENDING_CONFIRMATION" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "LATE_CANCELLED" | "NO_SHOW";
   isAdminOverride: boolean;
+  publicRequest?: boolean;
   meetingUrlSnapshot?: string | null;
+  guestMeetingPath?: string | null;
   rescheduleHistory?: RescheduleHistoryItem[];
   establishment?: {
     name: string;
@@ -104,7 +108,7 @@ interface AppointmentItem {
   patient: {
     fullName: string;
     phone: string;
-    email: string;
+    email: string | null;
   };
   service: {
     name: string;
@@ -146,6 +150,15 @@ const MONTH_NAMES = [
   "Novembro",
   "Dezembro",
 ];
+
+const AGENDA_VIEWS = [
+  { value: "day", label: "Dia" },
+  { value: "week", label: "Semana" },
+  { value: "month", label: "Mês" },
+  { value: "list", label: "Lista" },
+] as const;
+
+type AgendaView = (typeof AGENDA_VIEWS)[number]["value"];
 
 const WEEKDAY_INITIALS = ["D", "S", "T", "Q", "Q", "S", "S"];
 const WEEKDAY_FULL_NAMES = [
@@ -206,7 +219,8 @@ export default function AdminAgendaPage() {
   const [calendarRevision, setCalendarRevision] = useState(0);
   const refreshCalendar = () => setCalendarRevision((revision) => revision + 1);
 
-  const [viewMode, setViewMode] = useState<"week" | "day" | "list">("week");
+  const [viewMode, setViewMode] = useState<AgendaView>("week");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const hasUserSelectedViewRef = useRef(false);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [isLoading, setIsLoading] = useState(true);
@@ -230,7 +244,6 @@ export default function AdminAgendaPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [createStep, setCreateStep] = useState<1 | 2 | 3 | 4>(1);
   const [patientMode, setPatientMode] = useState<"existing" | "new" | null>(null);
-  const [registeredPatient, setRegisteredPatient] = useState<RegisteredPatient | null>(null);
   const [isRegisteringPatient, setIsRegisteringPatient] = useState(false);
   const [selectedPatientId, setSelectedPatientId] = useState("");
   const [selectedServiceId, setSelectedServiceId] = useState("");
@@ -251,8 +264,7 @@ export default function AdminAgendaPage() {
     if (isModalOpen) {
       setCreateStep(1);
       setPatientMode(null);
-      setRegisteredPatient(null);
-      setSelectedPatientId("");
+        setSelectedPatientId("");
       setSelectedServiceId("");
       setModalError(null);
       setSelectedCreateSlot(null);
@@ -309,27 +321,43 @@ export default function AdminAgendaPage() {
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
   const [rescheduleSuccessBanner, setRescheduleSuccessBanner] = useState<string | null>(null);
 
-  const fetchAppointments = () => {
-    setIsLoading(true);
-    const start = new Date(currentWeekStart);
-    const end = new Date(currentWeekStart);
-    end.setDate(end.getDate() + 7);
+  const rangeStart = viewMode === "month"
+    ? new Date(miniCalMonth.getFullYear(), miniCalMonth.getMonth(), 1)
+    : currentWeekStart;
+  const rangeEnd = viewMode === "month"
+    ? new Date(miniCalMonth.getFullYear(), miniCalMonth.getMonth() + 1, 1)
+    : new Date(currentWeekStart.getFullYear(), currentWeekStart.getMonth(), currentWeekStart.getDate() + 7);
+  const startDate = zonedTimeToUtc(calendarDateKey(rangeStart), "00:00", clinicTimezone).toISOString();
+  const endDate = new Date(zonedTimeToUtc(calendarDateKey(rangeEnd), "00:00", clinicTimezone).getTime() - 1).toISOString();
+  const appointmentsRequest = useRef<AbortController | null>(null);
 
-    fetch(`/api/appointments?startDate=${start.toISOString()}&endDate=${end.toISOString()}`)
+  const fetchAppointments = useCallback(() => {
+    appointmentsRequest.current?.abort();
+    const controller = new AbortController();
+    appointmentsRequest.current = controller;
+    setIsLoading(true);
+
+    const params = new URLSearchParams({ startDate, endDate });
+    fetch(`/api/appointments?${params}`, { signal: controller.signal })
       .then((res) => res.json())
       .then((data) => {
-        setAppointments(Array.isArray(data) ? data : []);
-        setIsLoading(false);
+        if (!controller.signal.aborted) setAppointments(Array.isArray(data) ? data : []);
       })
-      .catch((e) => {
-        console.error(e);
-        setIsLoading(false);
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          setAppointments([]);
+          console.error(error);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
       });
-  };
+  }, [startDate, endDate]);
 
   useEffect(() => {
     fetchAppointments();
-  }, [currentWeekStart]);
+    return () => appointmentsRequest.current?.abort();
+  }, [fetchAppointments]);
 
   useEffect(() => {
     fetch("/api/services")
@@ -350,15 +378,23 @@ export default function AdminAgendaPage() {
       .catch(() => {});
   }, []);
 
-  const handlePrevWeek = () => {
-    const next = new Date(currentWeekStart);
-    next.setDate(next.getDate() - 7);
-    setCurrentWeekStart(next);
-  };
+  const navigatePeriod = (direction: -1 | 1) => {
+    if (viewMode === "month") {
+      const next = new Date(miniCalMonth.getFullYear(), miniCalMonth.getMonth() + direction, 1);
+      setMiniCalMonth(next);
+      handleSelectMiniCalDay(next);
+      return;
+    }
 
-  const handleNextWeek = () => {
+    if (viewMode === "day") {
+      const next = new Date(selectedDayDate);
+      next.setDate(next.getDate() + direction);
+      handleSelectMiniCalDay(next);
+      return;
+    }
+
     const next = new Date(currentWeekStart);
-    next.setDate(next.getDate() + 7);
+    next.setDate(next.getDate() + direction * 7);
     setCurrentWeekStart(next);
   };
 
@@ -460,7 +496,6 @@ export default function AdminAgendaPage() {
       ...current.filter(({ id }) => id !== patient.id),
       { id: patient.id, fullName: patient.fullName },
     ]);
-    setRegisteredPatient(patient);
     setSelectedPatientId(patient.id);
     setPatientMode("existing");
     setModalError(null);
@@ -514,6 +549,7 @@ export default function AdminAgendaPage() {
       setIsModalOpen(false);
       setIsSubmitting(false);
       setAgendaFeedback("Agendamento criado com sucesso.");
+      openAppointmentDetails(data);
       fetchAppointments();
       refreshCalendar();
     } catch {
@@ -537,9 +573,9 @@ export default function AdminAgendaPage() {
     try {
       if (inline && targetStatus === "CANCELLED") {
         const accepted = await confirm({
-          title: "Cancelar consulta?",
-          description: "O paciente será avisado e, se houver uma cobrança pendente, ela será cancelada.",
-          confirmLabel: "Cancelar consulta",
+          title: appointment.publicRequest && appointment.status === "PENDING_CONFIRMATION" ? "Recusar solicitação?" : "Cancelar consulta?",
+          description: appointment.publicRequest ? "O horário será liberado. Você pode avisar a pessoa pelo WhatsApp." : "Se houver cobrança pendente, ela será cancelada.",
+          confirmLabel: appointment.publicRequest && appointment.status === "PENDING_CONFIRMATION" ? "Recusar solicitação" : "Cancelar consulta",
           cancelLabel: "Manter consulta",
           variant: "danger",
         });
@@ -569,6 +605,31 @@ export default function AdminAgendaPage() {
     } finally {
       statusMutationInProgress.current = false;
       setStatusUpdatingId(null);
+    }
+  };
+
+  const [checkout, setCheckout] = useState<{ appointmentId: string; url: string } | null>(null);
+  const [generatingCheckout, setGeneratingCheckout] = useState(false);
+
+  const generateCheckout = async (appointment: AppointmentItem) => {
+    setGeneratingCheckout(true);
+    setStatusActionError(null);
+    try {
+      const response = await fetch(`/api/payments/${appointment.id}/pay`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ forAppointment: true }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.payment?.checkoutUrl) {
+        throw new Error(data.error || "O meio de pagamento não retornou um link de checkout.");
+      }
+      setCheckout({ appointmentId: appointment.id, url: data.payment.checkoutUrl });
+      void fetchAppointments();
+    } catch (error) {
+      setStatusActionError(error instanceof Error ? error.message : "Não foi possível gerar o link.");
+    } finally {
+      setGeneratingCheckout(false);
     }
   };
 
@@ -821,12 +882,132 @@ export default function AdminAgendaPage() {
     return { total, confirmed, online, presential };
   }, [filteredAppointments]);
 
-  // Título do cabeçalho da agenda (ex: Março 2026)
-  const headerMonthTitle = useMemo(() => {
-    const monthName = MONTH_NAMES[weekDays[0].getMonth()];
-    const year = weekDays[0].getFullYear();
-    return `${monthName} ${year}`;
-  }, [weekDays]);
+  const shownDate = viewMode === "month" ? miniCalMonth : viewMode === "day" ? selectedDayDate : weekDays[0];
+  const headerMonthTitle = `${MONTH_NAMES[shownDate.getMonth()]} ${shownDate.getFullYear()}`;
+  const previousPeriod = viewMode === "month" ? "Mês anterior" : viewMode === "day" ? "Dia anterior" : "Semana anterior";
+  const nextPeriod = viewMode === "month" ? "Próximo mês" : viewMode === "day" ? "Próximo dia" : "Próxima semana";
+
+  const changeAgendaView = (mode: AgendaView, date?: Date) => {
+    hasUserSelectedViewRef.current = true;
+    const inCurrentWeek = weekDays.some((day) => calendarDateKey(day) === calendarDateKey(selectedDayDate));
+    const referenceDay = date ?? (inCurrentWeek ? selectedDayDate : weekDays[0]);
+    if (mode === "day") handleSelectMiniCalDay(referenceDay);
+    if (mode === "month") setMiniCalMonth(referenceDay);
+    setViewMode(mode);
+  };
+
+  const monthlyCounts = new Map<string, number>();
+  if (viewMode === "month") {
+    for (const appointment of filteredAppointments) {
+      const day = toLocalDateString(appointment.startAt, clinicTimezone);
+      monthlyCounts.set(day, (monthlyCounts.get(day) ?? 0) + 1);
+    }
+  }
+
+  const calendarCard = (
+    <Card className="shadow-xs overflow-hidden">
+      <CardHeader className="p-4 pb-2 border-b border-[#E5E5E5] dark:border-[#393939] bg-[#F8F8F8] dark:bg-[#141414]">
+        <div className="flex items-center justify-between">
+          <span className="font-heading font-bold text-xs uppercase tracking-wider text-[var(--primary)] dark:text-[#F5F5F5] flex items-center gap-1.5">
+            <CalendarDays className="h-4 w-4 text-[var(--primary)] dark:text-[#C0C0C0]" />
+            Calendário
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={viewMode === "month" ? () => navigatePeriod(-1) : handleMiniCalPrevMonth}
+              className="p-1.5 rounded-lg bg-white text-[var(--button-outline-fg,var(--primary))] border border-[var(--primary)]/20 hover:bg-[var(--primary)]/[0.06] dark:bg-[#1E1E1E] dark:border-[#333333] dark:text-[#D0D0D0] dark:hover:text-[#F5F5F5] dark:hover:bg-[#292929] transition-colors cursor-pointer"
+              aria-label="Mês anterior"
+              title="Mês anterior"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={viewMode === "month" ? () => navigatePeriod(1) : handleMiniCalNextMonth}
+              className="p-1.5 rounded-lg bg-white text-[var(--button-outline-fg,var(--primary))] border border-[var(--primary)]/20 hover:bg-[var(--primary)]/[0.06] dark:bg-[#1E1E1E] dark:border-[#333333] dark:text-[#D0D0D0] dark:hover:text-[#F5F5F5] dark:hover:bg-[#292929] transition-colors cursor-pointer"
+              aria-label="Próximo mês"
+              title="Próximo mês"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+        <div className="text-center font-heading font-semibold text-sm text-[#171717] dark:text-[#F5F5F5] pt-1">
+          {MONTH_NAMES[miniCalMonth.getMonth()]} {miniCalMonth.getFullYear()}
+        </div>
+      </CardHeader>
+
+      <CardContent className="p-4 pt-3">
+        {/* Linha com iniciais dos dias da semana (D, S, T, Q, Q, S, S) */}
+        <div className="grid grid-cols-7 gap-1 text-center font-heading text-[11px] font-semibold text-[#9CA3AF] dark:text-[#A6A6A6] mb-1">
+          {WEEKDAY_INITIALS.map((init, i) => (
+            <span
+              key={i}
+              className="py-1"
+              title={WEEKDAY_FULL_NAMES[i]}
+            >
+              <span aria-hidden="true">{init}</span>
+              <span className="sr-only">{WEEKDAY_FULL_NAMES[i]}</span>
+            </span>
+          ))}
+        </div>
+
+        {/* Grid numérico dos dias */}
+        <div className="grid grid-cols-7 gap-1 text-center text-xs" role="grid" aria-label="Calendário mensal para seleção rápida de data" aria-busy={viewMode === "month" && isLoading}>
+          {miniCalDays.map((item, idx) => {
+            const isCurrentToday =
+              new Date().toDateString() === item.date.toDateString();
+            const isSelected =
+              selectedDayDate.toDateString() === item.date.toDateString();
+            const dayLabel = `${WEEKDAY_FULL_NAMES[item.date.getDay()]}, ${item.date.getDate()} de ${MONTH_NAMES[item.date.getMonth()]} de ${item.date.getFullYear()}`;
+            const count = viewMode === "month" && !isLoading ? monthlyCounts.get(calendarDateKey(item.date)) ?? 0 : 0;
+            const hasAppointments = viewMode === "month" ? count > 0 : markedDays?.has(calendarDateKey(item.date));
+
+            return (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => {
+                  if (viewMode === "month") changeAgendaView("day", item.date);
+                  else handleSelectMiniCalDay(item.date);
+                }}
+                aria-label={`Selecionar ${dayLabel}${isCurrentToday ? " (Hoje)" : ""}${hasAppointments ? " — possui consultas" : ""}`}
+                aria-pressed={isSelected}
+                title={`${dayLabel}${isCurrentToday ? " (Hoje)" : ""}`}
+                className={`relative mx-auto flex items-center justify-center font-medium transition-all cursor-pointer ${viewMode === "month" ? "min-h-11 w-full flex-col rounded-xl py-1 sm:min-h-14" : "h-8 w-8 rounded-full"} ${
+                  isSelected
+                    ? "bg-[var(--button-bg,var(--primary))] dark:bg-[var(--dark-accent,var(--primary))] text-[var(--button-fg,#ffffff)] font-bold shadow-xs"
+                    : isCurrentToday
+                    ? "border border-[var(--primary)] dark:border-[var(--primary)] text-[var(--button-outline-fg,var(--primary))] dark:text-[#F5F5F5] font-bold bg-white dark:bg-[#202020]"
+                    : item.isCurrentMonth
+                    ? "text-[#171717] dark:text-[#F5F5F5] hover:bg-[#F3F4F6] dark:hover:bg-[#292929]"
+                    : "text-[#D1D5DB] dark:text-[#737373] hover:text-[#9CA3AF]"
+                }`}
+              >
+                {item.date.getDate()}
+                {viewMode === "month" && count > 0 && (
+                  <span className="text-[10px] tabular-nums" title={`${count} ${count === 1 ? "consulta" : "consultas"}`}>{count}</span>
+                )}
+                {viewMode !== "month" && hasAppointments && (
+                  <span
+                    aria-hidden="true"
+                    className={`absolute bottom-0.5 h-1 w-1 rounded-full ${isSelected ? "bg-current" : "bg-[var(--primary)]"}`}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {viewMode !== "month" && calendarLoadError === calendarRange && (
+          <p role="status" className="mt-2 text-xs text-[#737373] dark:text-[#A6A6A6]">
+            Não foi possível carregar os marcadores. {" "}
+            <button type="button" onClick={refreshCalendar} className="font-semibold underline">Tentar novamente</button>
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
 
   return (
     <div className="space-y-6">
@@ -838,110 +1019,99 @@ export default function AdminAgendaPage() {
               {headerMonthTitle}
             </h1>
             <p className="text-xs sm:text-sm text-[#525252] dark:text-[#A6A6A6] mt-0.5">
-              Semana de {formatDate(weekDays[0])} a {formatDate(weekDays[6])}
+              {viewMode === "month" ? "Selecione um dia para abrir os horários" : viewMode === "day"
+                ? `${getDayOfWeekName(selectedDayDate.getDay())}, ${formatDate(selectedDayDate)}`
+                : `Semana de ${formatDate(weekDays[0])} a ${formatDate(weekDays[6])}`}
             </p>
           </div>
 
-          {/* Seletor de visualização (Semana / Dia / Lista) */}
-          <HorizontalSubnav aria-label="Visualização da agenda" activeValue={viewMode} className="font-heading font-medium">
-            <button
+          <div className="flex min-w-0 items-center gap-2">
+            <HorizontalSubnav aria-label="Visualização da agenda" activeValue={viewMode} className="flex-1 gap-1 font-heading font-medium sm:flex-none">
+              {AGENDA_VIEWS.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => changeAgendaView(value)}
+                  aria-pressed={viewMode === value}
+                  className={`flex-1 rounded-lg border border-transparent px-1.5 py-1.5 text-center transition-colors cursor-pointer sm:px-3 ${viewMode === value
+                    ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
+                    : "border-[var(--primary)]/20 bg-[var(--primary-tint)] text-[var(--primary-text)] hover:border-[var(--primary)]/45 dark:bg-transparent dark:border-transparent dark:text-[#A6A6A6]"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </HorizontalSubnav>
+            <Button
               type="button"
-              onClick={() => {
-                hasUserSelectedViewRef.current = true;
-                setViewMode("week");
-              }}
-              aria-pressed={viewMode === "week"}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap text-center ${
-                viewMode === "week"
-                  ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-                  : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:bg-[var(--primary)]/[0.04] dark:bg-transparent dark:border-transparent dark:text-[#A6A6A6] dark:hover:text-[#FFFFFF]"
-              }`}
+              size="sm"
+              onClick={() => setMobileFiltersOpen((open) => !open)}
+              aria-label="Filtros da agenda"
+              aria-expanded={mobileFiltersOpen}
+              aria-controls="agenda-date-status-filters"
+              className="h-10 shrink-0 gap-1.5 px-2.5 sm:hidden"
             >
-              Semana
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                hasUserSelectedViewRef.current = true;
-                setViewMode("day");
-              }}
-              aria-pressed={viewMode === "day"}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap text-center ${
-                viewMode === "day"
-                  ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-                  : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:bg-[var(--primary)]/[0.04] dark:bg-transparent dark:border-transparent dark:text-[#A6A6A6] dark:hover:text-[#FFFFFF]"
-              }`}
-            >
-              Dia
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                hasUserSelectedViewRef.current = true;
-                setViewMode("list");
-              }}
-              aria-pressed={viewMode === "list"}
-              className={`px-2.5 sm:px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap text-center ${
-                viewMode === "list"
-                  ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-                  : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/20 hover:bg-[var(--primary)]/[0.04] dark:bg-transparent dark:border-transparent dark:text-[#A6A6A6] dark:hover:text-[#FFFFFF]"
-              }`}
-            >
-              Lista
-            </button>
-          </HorizontalSubnav>
+              <Filter className="size-4" aria-hidden="true" />
+              <span className="hidden min-[360px]:inline">Filtros</span>
+            </Button>
+          </div>
         </div>
 
         {/* Controles de Navegação e Ação Primária */}
-        <div className="grid grid-cols-[auto_1fr] sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full lg:w-auto">
-          {/* Navegação de Data */}
-          <div className="flex items-center rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020] p-1 shadow-2xs shrink-0">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={handlePrevWeek}
-              className="h-8 w-8 dark:text-[#C0C0C0] dark:hover:text-[#FFFFFF]"
-              aria-label="Semana anterior"
-              title="Semana anterior"
-            >
-              <ChevronLeft className="h-4 w-4 text-current" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleToday}
-              className="text-xs h-8 px-2.5 sm:px-3 font-heading font-semibold dark:text-[#F5F5F5]"
-              title="Ir para a semana atual"
-            >
-              Hoje
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={handleNextWeek}
-              className="h-8 w-8 dark:text-[#C0C0C0] dark:hover:text-[#FFFFFF]"
-              aria-label="Próxima semana"
-              title="Próxima semana"
-            >
-              <ChevronRight className="h-4 w-4 text-current" />
-            </Button>
-          </div>
-
-          {/* Filtro de Status Rápido */}
-          <select
-            aria-label="Filtrar agendamentos por status"
-            className="h-10 w-full sm:w-auto min-w-0 rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#1B1B1B] px-3 sm:px-3.5 text-xs text-[#171717] dark:text-[#F5F5F5] font-medium shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 dark:focus-visible:ring-[#525252]/40 dark:focus-visible:border-[#525252] cursor-pointer"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5 w-full lg:w-auto">
+          <div
+            id="agenda-date-status-filters"
+            className={`${mobileFiltersOpen ? "grid" : "hidden"} grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:gap-2.5`}
           >
-            <option value="ALL">Todos os Status</option>
-            <option value="PENDING_CONFIRMATION">Aguardando confirmação</option>
-            <option value="CONFIRMED">Confirmados</option>
-            <option value="COMPLETED">Realizados</option>
-            <option value="CANCELLED">Cancelados</option>
-            <option value="LATE_CANCELLED">Cancelamentos Tardios</option>
-            <option value="NO_SHOW">Não Compareceu</option>
-          </select>
+            {/* Navegação de Data */}
+            <div className="flex items-center rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#202020] p-1 shadow-2xs shrink-0">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => navigatePeriod(-1)}
+                className="h-8 w-8 dark:text-[#C0C0C0] dark:hover:text-[#FFFFFF]"
+                aria-label={previousPeriod}
+                title={previousPeriod}
+              >
+                <ChevronLeft className="h-4 w-4 text-current" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleToday}
+                className="text-xs h-8 px-2.5 sm:px-3 font-heading font-semibold dark:text-[#F5F5F5]"
+                title="Ir para hoje"
+              >
+                Hoje
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => navigatePeriod(1)}
+                className="h-8 w-8 dark:text-[#C0C0C0] dark:hover:text-[#FFFFFF]"
+                aria-label={nextPeriod}
+                title={nextPeriod}
+              >
+                <ChevronRight className="h-4 w-4 text-current" />
+              </Button>
+            </div>
+
+            {/* Filtro de Status Rápido */}
+            <select
+              aria-label="Filtrar agendamentos por status"
+              className="h-10 w-full sm:w-auto min-w-0 rounded-xl border border-[#E5E5E5] dark:border-[#393939] bg-white dark:bg-[#1B1B1B] px-3 sm:px-3.5 text-xs text-[#171717] dark:text-[#F5F5F5] font-medium shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]/30 dark:focus-visible:ring-[#525252]/40 dark:focus-visible:border-[#525252] cursor-pointer"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="ALL">Todos os Status</option>
+              <option value="PENDING_CONFIRMATION">Aguardando confirmação</option>
+              <option value="CONFIRMED">Confirmados</option>
+              <option value="COMPLETED">Realizados</option>
+              <option value="CANCELLED">Cancelados</option>
+              <option value="LATE_CANCELLED">Cancelamentos Tardios</option>
+              <option value="NO_SHOW">Não Compareceu</option>
+            </select>
+
+          </div>
 
           {/* Botão Novo Agendamento */}
           <Button
@@ -950,7 +1120,7 @@ export default function AdminAgendaPage() {
               setAppointmentDate(toLocalDateString(new Date()));
               setIsModalOpen(true);
             }}
-            className="col-span-2 sm:col-span-1 w-full sm:w-auto justify-center gap-2 shadow-xs"
+            className="w-full sm:w-auto justify-center gap-2 shadow-xs"
           >
             <Plus className="h-4 w-4" />
             <span>Novo Agendamento</span>
@@ -1172,10 +1342,10 @@ export default function AdminAgendaPage() {
               </CardHeader>
               <CardContent className="p-4 sm:p-5">
                 {(() => {
-                  const dayAppts = filteredAppointments.filter((a) => {
-                    const aDate = new Date(a.startAt);
-                    return aDate.toDateString() === selectedDayDate.toDateString();
-                  });
+                  const dayKey = calendarDateKey(selectedDayDate);
+                  const dayAppts = filteredAppointments.filter((appointment) =>
+                    toLocalDateString(appointment.startAt, clinicTimezone) === dayKey
+                  );
 
                   if (dayAppts.length === 0) {
                     return (
@@ -1260,6 +1430,8 @@ export default function AdminAgendaPage() {
             </Card>
           )}
 
+          {viewMode === "month" && calendarCard}
+
           {viewMode === "list" && (
             <AppointmentList
               appointments={filteredAppointments}
@@ -1277,108 +1449,13 @@ export default function AdminAgendaPage() {
 
         {/* ================= COLUNA LATERAL: MINI CALENDÁRIO (1 COLUNA) ================= */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4 lg:gap-6 items-start">
-          {/* Card do Mini Calendário */}
-          <Card className="shadow-xs overflow-hidden">
-            <CardHeader className="p-4 pb-2 border-b border-[#E5E5E5] dark:border-[#393939] bg-[#F8F8F8] dark:bg-[#141414]">
-              <div className="flex items-center justify-between">
-                <span className="font-heading font-bold text-xs uppercase tracking-wider text-[var(--primary)] dark:text-[#F5F5F5] flex items-center gap-1.5">
-                  <CalendarDays className="h-4 w-4 text-[var(--primary)] dark:text-[#C0C0C0]" />
-                  Calendário
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={handleMiniCalPrevMonth}
-                    className="p-1.5 rounded-lg bg-white text-[var(--button-outline-fg,var(--primary))] border border-[var(--primary)]/20 hover:bg-[var(--primary)]/[0.06] dark:bg-[#1E1E1E] dark:border-[#333333] dark:text-[#D0D0D0] dark:hover:text-[#F5F5F5] dark:hover:bg-[#292929] transition-colors cursor-pointer"
-                    aria-label="Mês anterior"
-                    title="Mês anterior"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleMiniCalNextMonth}
-                    className="p-1.5 rounded-lg bg-white text-[var(--button-outline-fg,var(--primary))] border border-[var(--primary)]/20 hover:bg-[var(--primary)]/[0.06] dark:bg-[#1E1E1E] dark:border-[#333333] dark:text-[#D0D0D0] dark:hover:text-[#F5F5F5] dark:hover:bg-[#292929] transition-colors cursor-pointer"
-                    aria-label="Próximo mês"
-                    title="Próximo mês"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-              <div className="text-center font-heading font-semibold text-sm text-[#171717] dark:text-[#F5F5F5] pt-1">
-                {MONTH_NAMES[miniCalMonth.getMonth()]} {miniCalMonth.getFullYear()}
-              </div>
-            </CardHeader>
-
-            <CardContent className="p-4 pt-3">
-              {/* Linha com iniciais dos dias da semana (D, S, T, Q, Q, S, S) */}
-              <div className="grid grid-cols-7 gap-1 text-center font-heading text-[11px] font-semibold text-[#9CA3AF] dark:text-[#A6A6A6] mb-1">
-                {WEEKDAY_INITIALS.map((init, i) => (
-                  <span
-                    key={i}
-                    className="py-1"
-                    title={WEEKDAY_FULL_NAMES[i]}
-                  >
-                    <span aria-hidden="true">{init}</span>
-                    <span className="sr-only">{WEEKDAY_FULL_NAMES[i]}</span>
-                  </span>
-                ))}
-              </div>
-
-              {/* Grid numérico dos dias */}
-              <div className="grid grid-cols-7 gap-1 text-center text-xs" role="grid" aria-label="Calendário mensal para seleção rápida de data">
-                {miniCalDays.map((item, idx) => {
-                  const isCurrentToday =
-                    new Date().toDateString() === item.date.toDateString();
-                  const isSelected =
-                    selectedDayDate.toDateString() === item.date.toDateString();
-                  const dayLabel = `${WEEKDAY_FULL_NAMES[item.date.getDay()]}, ${item.date.getDate()} de ${MONTH_NAMES[item.date.getMonth()]} de ${item.date.getFullYear()}`;
-                  const hasAppointments = markedDays?.has(calendarDateKey(item.date));
-
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => handleSelectMiniCalDay(item.date)}
-                      aria-label={`Selecionar ${dayLabel}${isCurrentToday ? " (Hoje)" : ""}${hasAppointments ? " — possui consultas" : ""}`}
-                      aria-pressed={isSelected}
-                      title={`${dayLabel}${isCurrentToday ? " (Hoje)" : ""}`}
-                      className={`relative h-8 w-8 mx-auto rounded-full flex items-center justify-center font-medium transition-all cursor-pointer ${
-                        isSelected
-                          ? "bg-[var(--button-bg,var(--primary))] dark:bg-[var(--dark-accent,var(--primary))] text-[var(--button-fg,#ffffff)] font-bold shadow-xs"
-                          : isCurrentToday
-                          ? "border border-[var(--primary)] dark:border-[var(--primary)] text-[var(--button-outline-fg,var(--primary))] dark:text-[#F5F5F5] font-bold bg-white dark:bg-[#202020]"
-                          : item.isCurrentMonth
-                          ? "text-[#171717] dark:text-[#F5F5F5] hover:bg-[#F3F4F6] dark:hover:bg-[#292929]"
-                          : "text-[#D1D5DB] dark:text-[#737373] hover:text-[#9CA3AF]"
-                      }`}
-                    >
-                      {item.date.getDate()}
-                      {hasAppointments && (
-                        <span
-                          aria-hidden="true"
-                          className={`absolute bottom-0.5 h-1 w-1 rounded-full ${isSelected ? "bg-current" : "bg-[var(--primary)]"}`}
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              {calendarLoadError === calendarRange && (
-                <p role="status" className="mt-2 text-xs text-[#737373] dark:text-[#A6A6A6]">
-                  Não foi possível carregar os marcadores. {" "}
-                  <button type="button" onClick={refreshCalendar} className="font-semibold underline">Tentar novamente</button>
-                </p>
-              )}
-            </CardContent>
-          </Card>
+          {viewMode !== "month" && <div className="hidden sm:block">{calendarCard}</div>}
 
           {/* Resumo da Semana */}
           <Card className="shadow-xs">
             <CardHeader className="p-4 pb-2 border-b border-[#E5E5E5] dark:border-[#333333]">
               <CardTitle className="text-xs uppercase tracking-wider font-heading font-semibold text-[#737373] dark:text-[#A6A6A6]">
-                Resumo da Semana
+                {viewMode === "month" ? "Resumo do mês" : "Resumo da semana"}
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4 space-y-2.5 text-xs">
@@ -1553,7 +1630,7 @@ export default function AdminAgendaPage() {
                 <div>
                   <span className="text-xs text-[#737373] dark:text-[#A6A6A6] block">Status Atual:</span>
                   <Badge variant={selectedAppt.status === "CONFIRMED" ? "success" : "default"}>
-                    {describeAgendaStatus(selectedAppt.status, selectedAppt.payment)}
+                    {selectedAppt.publicRequest && selectedAppt.status === "PENDING_CONFIRMATION" ? "Solicitação do site" : describeAgendaStatus(selectedAppt.status, selectedAppt.payment)}
                   </Badge>
                 </div>
                 <div>
@@ -1582,7 +1659,7 @@ export default function AdminAgendaPage() {
                         Sala de Teleconsulta
                       </span>
                       <span className="text-xs text-[#737373] dark:text-[#A6A6A6]">
-                        Acesso exclusivo e com sala de espera do PSI
+                        Link com sala de espera
                       </span>
                     </div>
                     <a
@@ -1598,6 +1675,18 @@ export default function AdminAgendaPage() {
                     </a>
                   </div>
                 )}
+
+              {selectedAppt.guestMeetingPath && (
+                <Button size="sm" variant="outline" onClick={async () => {
+                  const url = new URL(selectedAppt.guestMeetingPath!, window.location.origin).toString();
+                  try {
+                    await navigator.clipboard.writeText(url);
+                    toast.success("Link de teleconsulta copiado.");
+                  } catch {
+                    window.prompt("Copie o link de teleconsulta", url);
+                  }
+                }}>Copiar link para o paciente</Button>
+              )}
 
               {selectedAppt.rescheduleHistory && selectedAppt.rescheduleHistory.length > 0 && (
                 <div className="p-3.5 rounded-2xl border border-[#E5E5E5] dark:border-[#333333] bg-[#F8F8F8] dark:bg-[#141414] space-y-1.5">
@@ -1623,6 +1712,36 @@ export default function AdminAgendaPage() {
                 </div>
               )}
 
+              {(!selectedAppt.publicRequest || selectedAppt.status !== "PENDING_CONFIRMATION") &&
+                ["PENDING_CONFIRMATION", "CONFIRMED", "COMPLETED"].includes(selectedAppt.status) &&
+                (!selectedAppt.payment || ["PENDING", "REJECTED"].includes(selectedAppt.payment.status)) &&
+                (selectedAppt.payment?.amountCents ?? selectedAppt.service.priceCents) > 0 && (
+                  <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-neutral-700">
+                    <Button size="sm" variant="outline" isLoading={generatingCheckout} disabled={generatingCheckout} onClick={() => generateCheckout(selectedAppt)}>
+                      Gerar link de pagamento
+                    </Button>
+                    {checkout?.appointmentId === selectedAppt.id && (
+                      <div className="flex flex-wrap gap-3">
+                        <Button size="sm" variant="outline" onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(checkout.url);
+                            toast.success("Link de pagamento copiado.");
+                          } catch {
+                            window.prompt("Copie o link de pagamento", checkout.url);
+                          }
+                        }}>Copiar link de pagamento</Button>
+                        <a
+                          className="inline-flex items-center rounded-lg px-2 text-sm font-semibold underline"
+                          href={buildWhatsAppLink(selectedAppt.patient.phone, `Olá! Segue o link para pagamento do seu atendimento: ${checkout.url}`) ||
+                            `https://wa.me/?text=${encodeURIComponent(`Olá! Segue o link para pagamento do seu atendimento: ${checkout.url}`)}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >Enviar pelo WhatsApp</a>
+                      </div>
+                    )}
+                  </div>
+                )}
+
               {/* Ações no Agendamento */}
               <div className="pt-2 border-t border-[#E5E5E5] dark:border-[#333333] space-y-2.5">
                 <span className="text-xs font-heading font-semibold text-[#737373] dark:text-[#A6A6A6] block uppercase">
@@ -1630,9 +1749,9 @@ export default function AdminAgendaPage() {
                 </span>
 
                 <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-                  {selectedAppt.status === "PENDING_CONFIRMATION" && !isAppointmentPaymentOutstanding(selectedAppt.payment) && (
+                  {selectedAppt.status === "PENDING_CONFIRMATION" && (selectedAppt.publicRequest || !isAppointmentPaymentOutstanding(selectedAppt.payment)) && (
                     <Button size="sm" disabled={statusUpdatingId !== null} onClick={() => handleUpdateStatus("CONFIRMED")}>
-                      <Check className="h-4 w-4" /> Confirmar consulta
+                      <Check className="h-4 w-4" /> {selectedAppt.publicRequest ? "Aceitar solicitação" : "Confirmar consulta"}
                     </Button>
                   )}
                   {(selectedAppt.status === "CONFIRMED" ||
@@ -1650,7 +1769,7 @@ export default function AdminAgendaPage() {
                     </Button>
                   )}
 
-                  {selectedAppt.status !== "COMPLETED" && (
+                  {selectedAppt.status !== "COMPLETED" && !(selectedAppt.publicRequest && selectedAppt.status === "PENDING_CONFIRMATION") && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -1663,7 +1782,7 @@ export default function AdminAgendaPage() {
                     </Button>
                   )}
 
-                  {selectedAppt.status !== "NO_SHOW" && (
+                  {selectedAppt.status !== "NO_SHOW" && !(selectedAppt.publicRequest && selectedAppt.status === "PENDING_CONFIRMATION") && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -1686,7 +1805,7 @@ export default function AdminAgendaPage() {
                         onClick={() => handleUpdateStatus("CANCELLED", "Cancelado pelo profissional")}
                       >
                         <XCircle className="h-3.5 w-3.5" />
-                        <span>Cancelar</span>
+                        <span>{selectedAppt.publicRequest && selectedAppt.status === "PENDING_CONFIRMATION" ? "Recusar solicitação" : "Cancelar"}</span>
                       </Button>
                     )}
 
@@ -1863,33 +1982,6 @@ export default function AdminAgendaPage() {
                 <User className="h-4 w-4 shrink-0 text-[var(--primary)]" />
                 <span className="font-semibold break-words">{patients.find((patient) => patient.id === selectedPatientId)?.fullName}</span>
               </div>
-              {registeredPatient?.id === selectedPatientId && registeredPatient.emailError && (
-                <Alert variant="warning">
-                  <div className="space-y-2">
-                    <p>Paciente cadastrado. {registeredPatient.emailError}</p>
-                    {registeredPatient.setupLink && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={async () => {
-                          const setupLink = registeredPatient.setupLink;
-                          if (!setupLink) return;
-                          try {
-                            await navigator.clipboard.writeText(setupLink);
-                            toast.success("Link de acesso copiado.");
-                          } catch {
-                            toast.error("Não foi possível copiar o link de acesso.");
-                          }
-                        }}
-                      >
-                        Copiar link de acesso
-                      </Button>
-                    )}
-                  </div>
-                </Alert>
-              )}
-
               <Select
                 label="Serviço *"
                 value={selectedServiceId}

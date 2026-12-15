@@ -6,17 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Alert } from "@/components/ui/alert";
-import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { normalizeBrazilianPhoneInput, normalizeCpfInput } from "@/lib/ux-helpers";
-import { User, Phone, Mail, ShieldCheck, Eye, EyeOff, Lock, Send, UserPlus } from "pulsoicon-react";
+import { User, Phone, Mail, ShieldCheck, UserPlus } from "pulsoicon-react";
 
 export interface RegisteredPatient {
   id: string;
   fullName: string;
-  email: string;
-  emailSent: boolean;
-  emailError: string | null;
-  setupLink: string | null;
+  email: string | null;
 }
 
 interface AdminPatientRegistrationFormProps {
@@ -35,13 +31,6 @@ export function AdminPatientRegistrationForm({
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-
-  // Toggle: enviar e-mail de cadastro com acesso à plataforma e link para criar senha
-  const [sendAccessEmail, setSendAccessEmail] = useState(true);
-
-  // Proteção ao menor de 18 anos (LGPD)
   const [isMinor, setIsMinor] = useState(false);
   const [guardianFullName, setGuardianFullName] = useState("");
   const [guardianCpf, setGuardianCpf] = useState("");
@@ -51,7 +40,7 @@ export function AdminPatientRegistrationForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const isDirty = Boolean(fullName || email || phone || password || guardianFullName || guardianCpf || guardianPhone);
+  const isDirty = Boolean(fullName || email || phone || guardianFullName || guardianCpf || guardianPhone);
   useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange]);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -59,26 +48,8 @@ export function AdminPatientRegistrationForm({
     if (submitting.current) return;
     setErrorMessage(null);
 
-    if (fullName.trim().length < 3) {
-      setErrorMessage("Informe o nome completo do paciente.");
-      return;
-    }
-    if (!email.trim() || !email.includes("@")) {
-      setErrorMessage("Informe um endereço de e-mail válido.");
-      return;
-    }
-    if (phone.trim().length < 8) {
-      setErrorMessage("Informe o WhatsApp / telefone do paciente.");
-      return;
-    }
-    if (!sendAccessEmail && password.trim().length < 8) {
-      setErrorMessage(
-        "Crie uma senha de no mínimo 8 caracteres ou ative o envio de e-mail com link para o paciente criar a senha."
-      );
-      return;
-    }
-    if (password.trim().length > 0 && password.trim().length < 8) {
-      setErrorMessage("A senha deve ter no mínimo 8 caracteres.");
+    if (!fullName.trim()) {
+      setErrorMessage("Informe o nome do paciente.");
       return;
     }
     if (isMinor && (!guardianFullName.trim() || guardianCpf.replace(/\D/g, "").length !== 11 || !guardianPhone.trim())) {
@@ -100,8 +71,6 @@ export function AdminPatientRegistrationForm({
           fullName: fullName.trim(),
           email: email.trim(),
           phone: phone.trim(),
-          password: password.trim() || undefined,
-          sendAccessEmail,
           isMinor,
           guardianFullName: isMinor ? guardianFullName.trim() : undefined,
           guardianCpf: isMinor ? guardianCpf : undefined,
@@ -120,9 +89,6 @@ export function AdminPatientRegistrationForm({
         id: data.patient.id,
         fullName: data.patient.fullName,
         email: data.patient.email,
-        emailSent: Boolean(data.emailSent),
-        emailError: data.emailError || null,
-        setupLink: data.setupLink || null,
       });
     } catch {
       setErrorMessage("Erro de comunicação com o servidor ao cadastrar o paciente.");
@@ -137,90 +103,34 @@ export function AdminPatientRegistrationForm({
     <fieldset disabled={isSubmitting} className="space-y-4">
       {/* Nome Completo */}
       <Input
-        label="Nome Completo *"
+        label="Nome do paciente *"
         value={fullName}
         onChange={(e) => setFullName(e.target.value)}
         placeholder="Ex: Maria Carolina da Silva"
         leftIcon={<User className="h-4 w-4" />}
+        maxLength={160}
         required
       />
 
       {/* E-mail e WhatsApp */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Input
-          label="E-mail *"
+          label="E-mail (opcional)"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="paciente@email.com"
           leftIcon={<Mail className="h-4 w-4" />}
-          required
         />
 
         <Input
-          label="WhatsApp / Telefone *"
+          label="WhatsApp / Telefone (opcional)"
           type="tel"
           value={phone}
           onChange={(e) => setPhone(normalizeBrazilianPhoneInput(e.target.value))}
           placeholder="(11) 99999-9999"
           leftIcon={<Phone className="h-4 w-4" />}
-          required
         />
-      </div>
-
-      {/* Toggle: Enviar e-mail de cadastro com acesso e link para criar senha */}
-      <div className="rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#191919] p-4 flex items-center justify-between gap-4">
-        <div className="space-y-0.5 min-w-0">
-          <p className="text-xs font-bold text-[#171717] dark:text-[#F5F5F5] flex items-center gap-1.5">
-            <Send className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
-            <span>Enviar e-mail de cadastro com acesso à plataforma</span>
-          </p>
-          <p className="text-[11px] text-[#666666] dark:text-[#999999] leading-relaxed">
-            Avisa por e-mail que o paciente foi cadastrado e envia um link direto (válido por 48h) para ele criar a própria senha.
-          </p>
-        </div>
-        <ToggleSwitch
-          checked={sendAccessEmail}
-          onChange={setSendAccessEmail}
-          label="Enviar e-mail de cadastro com acesso à plataforma"
-        />
-      </div>
-
-      {/* Criar Senha */}
-      <div className="space-y-1.5">
-        <label className="text-xs font-semibold text-[#404040] dark:text-[#E5E5E5] block">
-          {sendAccessEmail
-            ? "Criar Senha Inicial (Opcional — o paciente também recebe o link)"
-            : "Criar Senha de Acesso (mín. 8 caracteres) *"}
-        </label>
-        <div className="relative">
-          <Input
-            type={showPassword ? "text" : "password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={
-              sendAccessEmail
-                ? "Opcional: deixe em branco para o paciente criar pelo link do e-mail"
-                : "Digite uma senha de no mínimo 8 caracteres"
-            }
-            leftIcon={<Lock className="h-4 w-4" />}
-            required={!sendAccessEmail}
-            minLength={password.length > 0 ? 8 : undefined}
-            autoComplete="new-password"
-            className="pr-10"
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword((v) => !v)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-[#737373] hover:text-[#171717] dark:hover:text-white cursor-pointer"
-            aria-label="Mostrar ou ocultar senha"
-          >
-            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-          </button>
-        </div>
-        <p className="text-[11px] text-[#737373] dark:text-[#999999]">
-          A senha é protegida com hash criptográfico — depois do cadastro ela não pode ser visualizada, apenas substituída ou redefinida por e-mail.
-        </p>
       </div>
 
       {/* Proteção ao Menor de Idade (LGPD) */}

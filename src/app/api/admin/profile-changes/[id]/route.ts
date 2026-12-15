@@ -68,7 +68,7 @@ export async function PATCH(
       } else if (request.field === "email") {
         const normalizedEmail = request.newValue.trim().toLowerCase();
         const [patientConflict, adminConflict] = await Promise.all([
-          prisma.patient.findUnique({ where: { email: normalizedEmail }, select: { id: true } }),
+          prisma.patient.findFirst({ where: { email: normalizedEmail }, select: { id: true } }),
           prisma.adminAccount.findUnique({ where: { email: normalizedEmail }, select: { id: true } }),
         ]);
         if ((patientConflict && patientConflict.id !== request.patientId) || adminConflict) {

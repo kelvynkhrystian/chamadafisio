@@ -5,7 +5,7 @@ import { formatDate, formatTime } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Bell, Check, CheckCheck, Clock, ExternalLink, Filter } from "pulsoicon-react";
+import { Bell, Check, CheckCheck, Clock, ExternalLink } from "pulsoicon-react";
 import Link from "next/link";
 
 interface NotificationItem {
@@ -100,53 +100,35 @@ export function NotificationHistoryView({
         )}
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-[#E5E5E5] dark:border-[#393939] pb-3">
-        <Filter className="h-4 w-4 text-[#737373] dark:text-[#C0C0C0]" />
-        <button
-          onClick={() => {
-            setFilter("all");
-            setPage(1);
-          }}
-          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-            filter === "all"
-              ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-              : "bg-white border border-[var(--primary)]/20 text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-[#2C2C2C] dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#FFFFFF]"
-          }`}
-        >
-          Todas
-        </button>
-        <button
-          onClick={() => {
-            setFilter("unread");
-            setPage(1);
-          }}
-          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
-            filter === "unread"
-              ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-              : "bg-white border border-[var(--primary)]/20 text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-[#2C2C2C] dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#FFFFFF]"
-          }`}
-        >
-          <span>Não lidas</span>
-          {unreadCount > 0 && (
-            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${filter === "unread" ? "bg-white/20 text-white" : "bg-[var(--primary)]/15 text-[var(--primary)] dark:bg-[#333333] dark:text-[#FFFFFF]"}`}>
-              {unreadCount}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => {
-            setFilter("read");
-            setPage(1);
-          }}
-          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-            filter === "read"
-              ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
-              : "bg-white border border-[var(--primary)]/20 text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] hover:bg-[var(--primary)]/[0.04] dark:bg-[#1C1C1C] dark:border-[#2C2C2C] dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#FFFFFF]"
-          }`}
-        >
-          Lidas
-        </button>
+      <div role="group" aria-label="Status das notificações" className="grid grid-cols-3 gap-2 border-b border-[#E5E5E5] pb-3 dark:border-[#393939] sm:flex">
+        {([
+          { value: "all", label: "Todas" },
+          { value: "unread", label: "Não lidas" },
+          { value: "read", label: "Lidas" },
+        ] as const).map(({ value, label }) => {
+          const selected = filter === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => {
+                setFilter(value);
+                setPage(1);
+              }}
+              className={`flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-lg border px-1.5 py-1.5 text-center text-xs font-semibold transition-colors cursor-pointer sm:px-3 ${selected
+                ? "border-transparent bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
+                : "border-[var(--primary)]/20 bg-[var(--primary-tint)] text-[var(--primary-text)] dark:border-[#2C2C2C] dark:bg-[#1C1C1C] dark:text-[#D0D0D0] dark:hover:bg-[#242424]"}`}
+            >
+              <span>{label}</span>
+              {value === "unread" && unreadCount > 0 && (
+                <span className={`rounded-full px-1.5 text-[10px] font-bold ${selected ? "bg-white/20" : "bg-[var(--primary)]/15 dark:bg-[#333333]"}`}>
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* List */}

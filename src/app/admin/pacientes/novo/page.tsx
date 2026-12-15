@@ -11,16 +11,12 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { AdminPatientRegistrationForm, type RegisteredPatient } from "@/components/admin/patient-registration-form";
 import {
   ArrowLeft,
   User,
   CheckCircle2,
-  Copy,
-  Check,
   UserPlus,
 } from "pulsoicon-react";
 
@@ -29,7 +25,6 @@ export default function AdminNovoPacientePage() {
 
   const [createdPatient, setCreatedPatient] = useState<RegisteredPatient | null>(null);
   const [isDirty, setIsDirty] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
 
   // Proteção contra saída com dados não salvos
   const [showExitConfirm, setShowExitConfirm] = useState(false);
@@ -40,13 +35,6 @@ export default function AdminNovoPacientePage() {
     } else {
       router.push("/admin/pacientes");
     }
-  };
-
-  const handleCopySetupLink = () => {
-    if (!createdPatient?.setupLink) return;
-    navigator.clipboard.writeText(createdPatient.setupLink);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 3000);
   };
 
   if (createdPatient) {
@@ -68,59 +56,11 @@ export default function AdminNovoPacientePage() {
             </div>
             <CardTitle className="text-xl">Paciente Cadastrado com Sucesso</CardTitle>
             <CardDescription className="text-xs">
-              <strong>{createdPatient.fullName}</strong> ({createdPatient.email}) já está ativo na plataforma.
+              <strong>{createdPatient.fullName}</strong> foi adicionado ao cadastro interno.
             </CardDescription>
           </CardHeader>
 
           <CardContent className="pt-5 space-y-4 text-xs">
-            {createdPatient.emailSent ? (
-              <Alert variant="success" className="text-xs">
-                E-mail de boas-vindas enviado para <strong>{createdPatient.email}</strong> avisando do cadastro e com o link seguro para o paciente criar a própria senha.
-              </Alert>
-            ) : createdPatient.emailError ? (
-              <Alert variant="warning" className="text-xs">
-                {createdPatient.emailError}
-              </Alert>
-            ) : (
-              <Alert variant="info" className="text-xs">
-                Cadastro concluído sem envio de e-mail automático. O paciente já pode entrar usando o e-mail e a senha definida.
-              </Alert>
-            )}
-
-            {createdPatient.setupLink && (
-              <div className="p-4 rounded-xl border border-[#E5E5E5] dark:border-[#2C2C2C] bg-[#FAFAFA] dark:bg-[#191919] space-y-2">
-                <p className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                  Link direto para criação de senha (válido por 48h):
-                </p>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <Input
-                    readOnly
-                    value={createdPatient.setupLink}
-                    className="font-mono text-[11px] h-9"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleCopySetupLink}
-                    className="h-9 gap-1.5 shrink-0"
-                  >
-                    {copiedLink ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        <span>Copiado!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>Copiar link</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-            )}
-
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-3 border-t border-[#E5E5E5] dark:border-[#2C2C2C]">
               <Button
                 type="button"
@@ -175,7 +115,7 @@ export default function AdminNovoPacientePage() {
           Cadastro de Novo Paciente
         </h1>
         <p className="text-xs sm:text-sm text-[#525252] dark:text-[#A6A6A6] mt-1">
-          Cadastre o paciente para liberar o acesso ao portal e incluir consultas na agenda.
+          Cadastre o paciente para organizar as consultas e acompanhar seu histórico.
         </p>
       </div>
 

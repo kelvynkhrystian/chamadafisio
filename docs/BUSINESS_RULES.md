@@ -20,21 +20,18 @@ Este documento detalha as políticas de funcionamento, transições de estado e 
 - **Parâmetros Específicos do Serviço:** O formulário de criação/edição de cada serviço em `/admin/servicos` mantém estritamente os campos essenciais do atendimento: Nome, Descrição detalhada, Preço em Reais (com opção de gratuidade), Duração em minutos e visibilidade pública (`isActive`).
 - **Políticas Globais de Agendamento:** Fuso horário padrão do consultório (`timezone`), antecedência mínima para reserva (`minBookingNoticeHours`), horizonte máximo de abertura da agenda (`maxBookingHorizonDays`), prazo de cancelamento sem penalidade (`defaultCancellationNoticeDays`), buffer padrão entre sessões (`defaultBufferMinutes`), modalidade padrão (`defaultModality`) e política de confirmação (`defaultConfirmationPolicy`) são centralizados na aba **Configurações Gerais** (`/admin/servicos` -> aba Configurações Gerais) e persistidos na tabela `SystemSettings`. Novos serviços herdam automaticamente esses padrões.
 
-### 1.3 Reserva Temporária (*Draft Hold*)
-- Ao selecionar um horário na etapa 2 do agendamento público, o sistema cria um registro `AppointmentHold` com validade de **30 minutos** (meia hora), garantindo tempo hábil para o paciente concluir o pagamento no checkout do gateway escolhido.
-- Enquanto o hold estiver ativo, o slot é considerado ocupado para outros usuários.
-- Repetir a mesma reserva com o mesmo token recupera a reserva ativa e mantém seu prazo original. Em caso de conflito entre visitantes, somente uma reserva ocupa o intervalo.
-- Se a confirmação não for concluída em 30 minutos, o hold expira automaticamente e o horário volta a ficar visível.
+### 1.3 Solicitação de agendamento pelo site
 
-### 1.3 Contato via WhatsApp
-- O botão "Dúvidas / Agendar via WhatsApp" disponível no MiniSite público gera um link formatado com mensagem descritiva para o aplicativo do WhatsApp.
-- **Regra Fundamental:** O contato via WhatsApp **NÃO** cria registro de agendamento (`Appointment`) nem reserva temporária (`AppointmentHold`). O agendamento formal só ocorre através do fluxo de agendamento online ou inserção manual pelo profissional.
+- Na escolha do horário, o servidor grava um `AppointmentHold` de 15 minutos. Repetir a reserva com o mesmo token e intervalo recupera o prazo original.
+- Após revisar o resumo, o visitante envia o pedido ao painel e abre uma mensagem pré-preenchida no WhatsApp do consultório. A mensagem contém serviço, modalidade, horário, nome e protocolo. O envio da conversa é feito pelo visitante.
+- A API consome a reserva, insere o cadastro interno e cria a solicitação em uma única transação. O contato opcional não vincula o pedido a cadastros anteriores. O pedido pendente aparece na agenda e ocupa o horário até a decisão do administrador.
+- Ao aceitar, o administrador muda a consulta para `CONFIRMED`. Ao recusar, o horário é liberado. A conversa é tratada pelo WhatsApp, sem e-mails automáticos de confirmação ou lembrete para a solicitação.
+- O atalho de WhatsApp da página inicial, usado fora do formulário, apenas abre a conversa.
 
 ### Confirmação e recebimento de consultas avulsas
 
-- Uma consulta com cobrança individual de valor positivo fica em `PENDING_CONFIRMATION` até o pagamento ser aprovado. O agendamento e a cobrança inicial são gravados na mesma transação.
-- O pagamento online aprovado confirma automaticamente nas políticas `AUTOMATIC` e `UPON_PAYMENT`. Nas políticas com aprovação do profissional, a consulta permanece pendente até a confirmação administrativa. O recebimento registrado pelo profissional confirma uma consulta pendente.
-- A conciliação de registros antigos reclassifica consultas confirmadas com cobrança individual em aberto e registra a alteração na auditoria. Consultas realizadas, faltas, cancelamentos e o aceite de pacotes seguem seus fluxos próprios.
+- A aprovação de um pedido do site independe de cobrança. Após aceitar ou ao criar uma consulta administrativa, o profissional pode gerar o checkout no painel, copiar o link ou abrir seu envio pelo WhatsApp.
+- A conciliação das consultas administrativas e legadas continua seguindo a política de confirmação do serviço. Uma cobrança iniciada pelo administrador não cancela automaticamente a consulta após 30 minutos.
 
 ---
 
@@ -56,8 +53,8 @@ Este documento detalha as políticas de funcionamento, transições de estado e 
 1. **Criação do Pacote:**
    - O profissional propõe um pacote contendo um conjunto de datas/horários pré-definidos e o valor total com desconto em centavos de Real.
    - O sistema reserva todos os horários do pacote em estado pendente.
-2. **Aceite pelo Paciente:**
-   - O paciente visualiza a proposta completa em `/paciente/financeiro`.
+2. **Registro de aceite no painel:**
+   - Depois de combinar as datas pelo WhatsApp, o administrador registra o aceite em Pacotes. O pagamento permanece pendente até a conciliação.
    - O aceite é atômico: o paciente aceita todos os horários propostos de uma só vez. Todos os agendamentos passam para o status `CONFIRMED`.
 3. **Rejeição ou Expiração:**
    - Caso o paciente recuse o pacote ou o prazo expire, **todos** os horários retidos são imediatamente liberados na agenda em uma única transação atômica.
@@ -70,11 +67,7 @@ A instalação nova começa com a marca Chamada Fisio, o perfil público de Mari
 
 Ao alterar o nome completo nas configurações, a conta titular e o perfil profissional são atualizados na mesma transação. O nome público acompanha a mudança quando estava igual ao nome completo. Um nome público escolhido separadamente permanece como foi configurado.
 
-O cadastro público, inclusive na etapa de identificação do agendamento, envia um código de seis dígitos para confirmar o endereço de e-mail. O código vale 10 minutos. A conta e a aceitação dos termos são criadas na mesma transação que consome o código. O paciente segue para o fluxo que iniciou o cadastro.
-
-O mesmo e-mail pode pedir outro código após 60 segundos. Após cinco envios, o próximo fica disponível uma hora depois do último. Cinco códigos incorretos bloqueiam a confirmação e novos envios por uma hora. O servidor também limita a emissão a cinco códigos por IP e 30 por instalação por hora. O envio exige um provedor que entregue a mensagem ao destinatário.
-
-O acesso do profissional e do paciente expira sete dias após a emissão da sessão. O token e o cookie usam a mesma duração.
+O login e a recuperação de senha são exclusivos do administrador. A sessão administrativa expira após sete dias. O cadastro interno exige nome. E-mail e WhatsApp podem ser informados na criação, no agendamento ou posteriormente no painel.
 
 ### 4.1 Menores de 18 Anos
 - Pacientes com idade inferior a 18 anos exigem obrigatoriamente os dados do **Responsável Legal**:
@@ -85,19 +78,15 @@ O acesso do profissional e do paciente expira sete dias após a emissão da sess
 - O consentimento para o atendimento deve ser formalizado pelo responsável legal.
 - O agendamento do painel permite escolher um paciente cadastrado ou cadastrar um novo na primeira etapa. O cadastro é salvo nessa etapa e o paciente fica selecionado para escolher o serviço. Para menor de idade, o cadastro exige nome, CPF e telefone do responsável legal.
 
-### 4.2 Edição de Perfil e Alteração Segura de E-mail
+### 4.2 Cadastro interno, documentos e formulários
 
-- A edição administrativa do cadastro apresenta nome, e-mail, telefone e situação da conta, com ações separadas para redefinir a senha. Dados complementares já registrados continuam vinculados ao paciente.
-- **Edição Direta do Perfil:** O paciente autenticado pode editar diretamente seus dados cadastrais (nome completo, CPF, data de nascimento, telefone, endereço, gênero e contato de emergência) em `/paciente/perfil` sem necessidade de aprovação pelo Administrador.
-- **Validação e Unicidade do CPF:** O CPF informado é validado numericamente e verificado contra duplicidade no banco de dados (rejeitando CPFs já cadastrados para outros pacientes).
-- **Alteração Segura de E-mail de Acesso:**
-  - Caso o envio de e-mails (SMTP) esteja ativo: o paciente solicita a troca de e-mail, gerando um token de verificação de uso único com expiração curta (15 minutos) e armazenamento de hash seguro SHA-256 (`PatientEmailChangeToken`). O e-mail de login atual permanece ativo até a confirmação via link recebido na nova caixa postal.
-  - Caso o serviço de e-mail (SMTP) esteja indisponível: o sistema **não** altera o e-mail silenciosamente nem finge sucesso. Uma mensagem clara instrui o paciente e o e-mail de login vigente permanece totalmente ativo e seguro.
-- **Auditoria Interna e Privacidade:** Atualizações cadastrais e solicitações de troca de e-mail são registradas em `AuditLog` de forma anonimizada, sem expor senhas, tokens brutos ou informações médicas privadas.
-- **Histórico Legado:** Registros prévios de `PatientProfileChangeRequest` permanecem preservados para histórico e auditoria administrativa.
+- O administrador edita nome, contatos e situação do cadastro. Familiares podem compartilhar o mesmo contato de e-mail. Os dados históricos permanecem vinculados às fichas.
+- Documentos ficam armazenados privadamente e são consultados pelo administrador na ficha e na área de documentos. O vínculo com a ficha tem finalidade interna.
+- O administrador gera um link a partir de um modelo publicado. O formulário usa as perguntas da versão congelada no momento da atribuição. A primeira resposta válida encerra o link de forma atômica. A reabertura mostra que o formulário já foi respondido. Respostas e PDF são consultados no painel administrativo.
+- O cancelamento, o prazo de expiração ou a inativação do cadastro bloqueiam novos envios. A auditoria do envio registra apenas a atribuição, sem respostas ou o link em claro.
 
 ### 4.3 Inativação e Retenção de Prontuários
-- O profissional pode inativar um paciente para impedir novos agendamentos.
+- O profissional pode inativar a ficha para removê-la da lista usada nos agendamentos administrativos.
 - **Sigilo e Retenção Ética:** O prontuário clínico (`ClinicalRecord`) e as evoluções **nunca são deletados em cascata**, preservando o histórico para atendimento a exigências legais e resoluções dos conselhos de classe (CFP/CFM).
 
 ---
@@ -116,7 +105,7 @@ O acesso do profissional e do paciente expira sete dias após a emissão da sess
 - **Estorno (*Refund*):** Transiciona o pagamento para `REFUNDED` e cancela a consulta vinculada, registrando data, valor estornado e identificador no log de auditoria.
 - **Conciliação Manual:** O profissional pode confirmar pagamentos realizados por meios externos (`IN_PERSON`, `PIX_DIRECT`, `WHATSAPP_ARRANGED`).
 - **Monitor Automático de Disponibilidade (12h) e Contingência:** Quando `SystemSettings.autoHealthMonitorEnabled` está ativo (padrão: a cada 12 horas, via `src/lib/health-monitor.ts`, `src/instrumentation.ts` e `/api/cron/health-monitor`), o sistema verifica todos os meios de pagamento habilitados e o provedor de vídeo ativo:
-  - **Pagamentos:** qualquer gateway habilitado que falhar na verificação ao vivo é desativado automaticamente (`isEnabled = false`, `healthStatus = "ERROR"`), promovendo outro gateway saudável para padrão se necessário, com alerta ao administrador. Se **todos** os meios de pagamento (inclusive `IN_PERSON`) estiverem desativados/indisponíveis, o agendamento público (`/agendar`) exibe aviso claro de indisponibilidade de pagamento com direcionamento direto ao **WhatsApp** do consultório, e `/api/booking/confirm` rejeita cobranças pagas com HTTP `503`.
+  - **Pagamentos:** qualquer gateway habilitado que falhar na verificação ao vivo é desativado automaticamente (`isEnabled = false`, `healthStatus = "ERROR"`), promovendo outro gateway saudável para padrão se necessário, com alerta ao administrador. O pedido de agendamento público continua disponível quando a cobrança on-line está indisponível. A geração de um link de pagamento exige uma integração ativa.
   - **Chamadas de Vídeo (Failover em Cascata):** se o provedor de vídeo ativo falhar na verificação ao vivo, aplica-se failover automático exclusivo para consultas futuras seguindo a cascata `GOOGLE_MEET -> JITSI -> PEERJS` (sala integrada nativa do PSI), preservando intactas todas as consultas históricas e notificando o administrador.
 - **Agendamento Automático e Retenção de Backups:** O administrador pode configurar em `/admin/arquivos` (`PUT /api/admin/backup/settings`) a execução automática de backups completos (`.zip`) com frequência **Diária** (`DAILY`), **Semanal** (`WEEKLY`) ou **Mensal** (`MONTHLY`), além da quantidade máxima de backups mantidos no servidor (`maxBackupsRetained`, de `1` a `100`). Ao ultrapassar o limite configurado, os backups mais antigos são removidos automaticamente tanto do diretório privado `storage/backups/` quanto da tabela `BackupJob` (sem remover backups em restauração ativa), com auditoria em `AuditLog` (`BACKUP_RETENTION_PRUNED`).
 - **Acesso após restauração:** O e-mail, a senha e a autenticação em dois fatores do administrador da instalação de destino são preservados. Backups novos omitem essas credenciais do administrador.
@@ -143,6 +132,7 @@ O acesso do profissional e do paciente expira sete dias após a emissão da sess
 
 ### 6.2 Janela de Acesso e Autorização de Entrada (*Gating*)
 - **Autorização Server-Side Estrita:** A rota `/api/virtual-meeting/[token]` exige autenticação. Apenas o profissional (`ADMIN`) ou o paciente titular daquela consulta específica têm permissão de acesso (401/403).
+- **Convite para a sessão:** O administrador copia o link assinado da consulta confirmada e envia ao paciente.
 - **Janela de Acesso do Paciente:** O paciente só é liberado para entrar na sala a partir de **15 minutos antes** do horário de início da sessão. Tentativas prévias recebem mensagem com contador regressivo.
 - **Acesso do Profissional:** O profissional possui acesso irrestrito para preparação da sala a qualquer momento.
 

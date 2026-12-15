@@ -331,6 +331,24 @@ async function persistHealthTelemetry(
  */
 export async function dispatchNotification(params: DispatchNotificationParams) {
   try {
+    // Os pedidos do site são combinados com o paciente pelo WhatsApp.
+    if (params.recipientRole === "PATIENT" && params.relatedEntityId) {
+      if (params.relatedEntityType === "Appointment") {
+        const appointment = await prisma.appointment.findUnique({
+          where: { id: params.relatedEntityId },
+          select: { publicRequest: true },
+        });
+        if (appointment?.publicRequest) return null;
+      }
+      if (params.relatedEntityType === "Payment") {
+        const payment = await prisma.payment.findUnique({
+          where: { id: params.relatedEntityId },
+          select: { appointment: { select: { publicRequest: true } } },
+        });
+        if (payment?.appointment?.publicRequest) return null;
+      }
+    }
+
     // 1. Idempotência: previne duplicação respeitando idempotencyKey e permitindo múltiplas remarcações distintas
     if (params.idempotencyKey) {
       const existingDelivery = await prisma.notificationDelivery.findFirst({

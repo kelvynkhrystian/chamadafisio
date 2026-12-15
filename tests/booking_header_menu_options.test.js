@@ -50,11 +50,11 @@ test("Valida que BookingHeader possui todas as opções de navegação completas
   );
 });
 
-test("Agendamento, login e cadastro usam o cabeçalho da home com navegação de retorno", () => {
+test("Agendamento e login usam o cabeçalho da home com navegação de retorno", () => {
   const read = (...parts) => fs.readFileSync(path.join(process.cwd(), "src", ...parts), "utf-8");
   const booking = read("components", "booking", "booking-header.tsx");
   assert.ok(booking.includes("if (siteLayout) return <MiniSiteHeader {...props} />"));
-  for (const route of ["agendar", "login", "cadastro"]) {
+  for (const route of ["agendar", "login"]) {
     const page = read("app", route, "page.tsx");
     assert.match(page, /<BookingHeader\s+siteLayout[\s\S]*?onBack=\{handleBack\}/);
     assert.ok(page.includes("public-flow-root"));

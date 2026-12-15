@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { verifyMeetingInvite } from "@/lib/meeting-invite";
 import { checkMeetingAccess } from "@/lib/video-provider";
 
 export async function GET(
@@ -12,18 +13,18 @@ export async function GET(
     const { token } = await params;
     const session = await getSession();
 
-    if (!session) {
+    const isAdmin = session?.role === "ADMIN";
+    const guestToken = await verifyMeetingInvite(token);
+    const entryToken = guestToken || (isAdmin ? token : null);
+    if (!entryToken) {
       return NextResponse.json(
-        {
-          error: "Autenticação obrigatória para acessar a sala de teleconsulta.",
-          requiresLogin: true,
-        },
-        { status: 401 }
+        { error: "Solicite o link de teleconsulta ao consultório." },
+        { status: 404 }
       );
     }
 
     const videoMeeting = await prisma.videoMeeting.findUnique({
-      where: { psiEntryToken: token },
+      where: { psiEntryToken: entryToken },
       include: {
         appointment: {
           include: {
@@ -43,20 +44,13 @@ export async function GET(
 
     const { appointment } = videoMeeting;
 
-    // Regra de Autorização estrita: apenas o Admin (profissional titular) ou o paciente dono da consulta
-    const isAdmin = session.role === "ADMIN";
-    const isOwnerPatient = session.role === "PATIENT" && session.userId === appointment.patientId;
-
-    if (!isAdmin && !isOwnerPatient) {
-      return NextResponse.json(
-        { error: "Você não possui permissão para acessar esta teleconsulta." },
-        { status: 403 }
-      );
+    if (!isAdmin && (appointment.status !== "CONFIRMED" || appointment.modality !== "ONLINE" || !appointment.patient.isActive)) {
+      return NextResponse.json({ error: "Esta teleconsulta está indisponível." }, { status: 404 });
     }
 
     // Validação de acesso com janela de tempo (Admin irrestrito, paciente 15 minutos antes)
     const access = checkMeetingAccess({
-      userRole: session.role,
+      userRole: isAdmin ? "ADMIN" : "PATIENT",
       startAt: appointment.startAt,
       endAt: appointment.endAt,
     });
@@ -94,7 +88,7 @@ export async function GET(
     // Se houver turnSecret configurado para COTURN / TURN REST API efêmero, gera credencial efêmera HMAC-SHA1
     if (rawTurnSecret && !turnUser) {
       const ephemeralExpiry = Math.floor(Date.now() / 1000) + 24 * 3600; // 24 horas
-      turnUser = `${ephemeralExpiry}:${session.userId}`;
+      turnUser = `${ephemeralExpiry}:${session?.userId || appointment.id}`;
       turnCredential = crypto
         .createHmac("sha1", rawTurnSecret)
         .update(turnUser)
@@ -136,7 +130,7 @@ export async function GET(
       isEarly: access.isEarly,
       minutesUntilOpen: access.minutesUntilOpen,
       message: access.message,
-      currentUserRole: session.role,
+      currentUserRole: isAdmin ? "ADMIN" : "GUEST",
       isPresential,
       branding: {
         clinicName: site?.clinicName || profile?.displayName || "Chamada PSI",
@@ -148,10 +142,10 @@ export async function GET(
         modality: appointment.modality,
         serviceName: appointment.service.name,
         professionalName: profile?.fullName || "Profissional de Saúde",
-        patientName: appointment.patient.fullName,
+        patientName: isAdmin ? appointment.patient.fullName : "Paciente",
         address: site?.address || "Consultório do Profissional (endereço cadastrado no sistema)",
       },
-    });
+    }, { headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
   } catch (error) {
     console.error("Erro ao validar teleconsulta:", error);
     return NextResponse.json({ error: "Erro interno." }, { status: 500 });

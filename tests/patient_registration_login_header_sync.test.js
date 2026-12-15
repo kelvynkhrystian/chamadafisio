@@ -34,20 +34,14 @@ test("1. PatientRegisterForm: componente compartilhado com campos estritos e pro
   assert.ok(src.includes("one-time-code"), "Deve oferecer preenchimento automático do código quando disponível");
 });
 
-test("2. Reuso sem duplicação: /agendar e /cadastro utilizam o mesmo PatientRegisterForm", () => {
-  const agendarPath = path.join(process.cwd(), "src", "app", "agendar", "page.tsx");
-  const cadastroPath = path.join(process.cwd(), "src", "app", "cadastro", "page.tsx");
-
-  const agendarSrc = fs.readFileSync(agendarPath, "utf-8");
-  const cadastroSrc = fs.readFileSync(cadastroPath, "utf-8");
-
-  // /agendar importa e renderiza PatientRegisterForm
-  assert.ok(agendarSrc.includes("PatientRegisterForm"), "/agendar deve importar PatientRegisterForm");
-  assert.ok(agendarSrc.includes("<PatientRegisterForm"), "/agendar deve renderizar <PatientRegisterForm");
-
-  // /cadastro importa e renderiza PatientRegisterForm
-  assert.ok(cadastroSrc.includes("PatientRegisterForm"), "/cadastro deve importar PatientRegisterForm");
-  assert.ok(cadastroSrc.includes("<PatientRegisterForm"), "/cadastro deve renderizar <PatientRegisterForm");
+test("2. Identificação do agendamento sem conta de paciente", () => {
+  const agendar = fs.readFileSync(path.join(process.cwd(), "src/app/agendar/page.tsx"), "utf8");
+  const cadastro = fs.readFileSync(path.join(process.cwd(), "src/app/cadastro/page.tsx"), "utf8");
+  assert.match(agendar, /Nome do paciente/);
+  assert.match(agendar, /E-mail \(opcional\)/);
+  assert.match(agendar, /WhatsApp \(opcional\)/);
+  assert.doesNotMatch(agendar, /PatientRegisterForm|\/api\/auth\/login/);
+  assert.match(cadastro, /redirect\("\/"\)/);
 });
 
 test("3. BookingHeader: cabeçalho dedicado com Voltar, Logo centralizada no mobile e Menu Hambúrguer", () => {
@@ -70,7 +64,7 @@ test("3. BookingHeader: cabeçalho dedicado com Voltar, Logo centralizada no mob
   assert.ok(src.includes("text-[var(--primary)]"), "Deve ter letras com a cor do tema (laranja)");
 });
 
-test("4. Cabeçalho compartilhado entre /agendar, /login, /cadastro e /recuperar-senha", () => {
+test("4. Cabeçalho compartilhado entre /agendar, /login e /recuperar-senha", () => {
   const agendarPath = path.join(process.cwd(), "src", "app", "agendar", "page.tsx");
   const loginPath = path.join(process.cwd(), "src", "app", "login", "page.tsx");
   const cadastroPath = path.join(process.cwd(), "src", "app", "cadastro", "page.tsx");
@@ -84,17 +78,12 @@ test("4. Cabeçalho compartilhado entre /agendar, /login, /cadastro e /recuperar
   // Todos utilizam BookingHeader
   assert.ok(agendarSrc.includes("<BookingHeader"), "/agendar deve renderizar <BookingHeader");
   assert.ok(loginSrc.includes("<BookingHeader"), "/login deve renderizar <BookingHeader");
-  assert.ok(cadastroSrc.includes("<BookingHeader"), "/cadastro deve renderizar <BookingHeader");
   assert.ok(recuperarSrc.includes("<BookingHeader"), "/recuperar-senha deve renderizar <BookingHeader");
 
   // Visual Light Mode e sem ThemeToggle
   assert.ok(loginSrc.includes('data-theme="light"'), "/login deve forçar data-theme='light'");
   assert.ok(!loginSrc.includes("ThemeToggle"), "/login não deve incluir ThemeToggle");
   assert.ok(!loginSrc.includes("dark:bg-"), "/login não deve conter classes de modo escuro");
-
-  assert.ok(cadastroSrc.includes('data-theme="light"'), "/cadastro deve forçar data-theme='light'");
-  assert.ok(!cadastroSrc.includes("ThemeToggle"), "/cadastro não deve incluir ThemeToggle");
-  assert.ok(!cadastroSrc.includes("dark:bg-"), "/cadastro não deve conter classes de modo escuro");
 
   // Sem branding hardcoded "PSI Consultório"
   assert.ok(!loginSrc.includes("PSI Consultório"), "/login não deve ter 'PSI Consultório' fixo");
@@ -120,9 +109,7 @@ test("5. Navegação segura do botão Voltar", () => {
   // /login
   assert.ok(loginSrc.includes('fromParam === "agendar"'), "/login deve retornar a /agendar se from=agendar");
 
-  // /cadastro
-  assert.ok(cadastroSrc.includes('fromParam === "agendar"'), "/cadastro deve retornar a /agendar se from=agendar");
-  assert.ok(cadastroSrc.includes('router.push("/login")'), "/cadastro deve retornar a /login por padrão");
+  assert.match(cadastroSrc, /redirect\("\/"\)/);
 
   // /recuperar-senha
   assert.ok(recuperarSrc.includes('fromParam === "agendar"'), "/recuperar-senha deve retornar a /agendar se from=agendar");

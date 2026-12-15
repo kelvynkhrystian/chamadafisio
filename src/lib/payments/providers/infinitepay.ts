@@ -353,7 +353,7 @@ export class InfinitePayProvider implements IPaymentProvider {
       order_nsu: input.paymentId,
       customer: {
         name: input.patient.fullName,
-        email: input.patient.email,
+        ...(input.patient.email ? { email: input.patient.email } : {}),
         ...(phoneE164 ? { phone_number: phoneE164 } : {}),
       },
     };

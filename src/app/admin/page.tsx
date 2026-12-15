@@ -598,7 +598,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 {/* Seletor de Período */}
-                <HorizontalSubnav aria-label="Período do gráfico de receitas" activeValue={chartWindow} className="self-start">
+                <HorizontalSubnav fitMobile aria-label="Período do gráfico de receitas" activeValue={chartWindow} className="self-start">
                   {[
                     { id: "14d" as const, label: "14 dias" },
                     { id: "30d" as const, label: "30 dias" },

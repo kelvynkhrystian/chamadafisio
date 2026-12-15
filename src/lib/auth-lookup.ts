@@ -181,7 +181,7 @@ export async function findPatientByEmailResilient(
   const normalizedEmail = rawEmail.trim().toLowerCase();
 
   // 1. Caminho rápido padrão (indexado criptografado)
-  const direct = await prisma.patient.findUnique({
+  const direct = await prisma.patient.findFirst({
     where: { email: normalizedEmail },
   });
 
@@ -271,7 +271,7 @@ export async function healPatientEncryption(patient: Patient): Promise<void> {
     await prisma.patient.update({
       where: { id: patient.id },
       data: {
-        email: patient.email.trim().toLowerCase(),
+        email: patient.email?.trim().toLowerCase() || null,
         ...(patient.passwordHash ? { passwordHash: patient.passwordHash } : {}),
         fullName: patient.fullName,
         phone: patient.phone,

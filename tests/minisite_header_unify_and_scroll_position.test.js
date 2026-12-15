@@ -17,7 +17,7 @@ test("2. Cabeçalho autenticado: Desktop simplificado (avatar + logout) e mobile
   const src = fs.readFileSync(headerPath, "utf-8");
 
   assert.ok(src.includes("LayoutDashboard"), "Deve importar o ícone LayoutDashboard do Lucide");
-  assert.ok(src.includes('user?.role === "ADMIN" ? "/admin" : "/paciente"'));
+  assert.ok(src.includes('const dashboardUrl = "/admin"'));
 
   const desktopAuth = src.split('id="hero-header-auth"')[1].split("MENU MÓVEL EXPANSÍVEL")[0];
   assert.equal(desktopAuth.includes("ADMIN"), false, "Rótulo 'ADMIN' não deve aparecer no cabeçalho desktop autenticado");
