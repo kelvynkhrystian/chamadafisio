@@ -1,12 +1,10 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 
 export interface MiniSitePreloaderProps {
-  /** Nome do profissional exibido no centro da tela */
-  brandLabel?: string;
-  /** Logo decorativa exibida atrás do nome durante o carregamento */
-  brandLogoUrl?: string;
+  /** Logo exibida no centro da tela durante o carregamento */
+  brandLogoUrl: string;
   /** Duração total da fase de carregamento antes da transição (padrão: 2000ms) */
   durationMs?: number;
   /** Teto máximo de espera por mídia/fontes para nunca travar o acesso (padrão: 3200ms) */
@@ -16,10 +14,6 @@ export interface MiniSitePreloaderProps {
 type PreloaderPhase = "loading" | "fading" | "opening" | "done";
 
 const CONTENT_FADE_MS = 180;
-const NAME_START_MS = 120;
-const NAME_LINE_PAUSE_MS = 180;
-const NAME_SETTLE_MS = 280;
-const NAME_STROKE_MS = 420;
 const PRELOADER_TRANSITION_MS = 1730;
 const HERO_PLAYBACK_OFFSET_MS = PRELOADER_TRANSITION_MS - 1000;
 const HERO_REVEAL_OFFSET_MS = 320;
@@ -97,26 +91,13 @@ function waitForHeroAssets(timeoutMs: number): Promise<void> {
 }
 
 export function MiniSitePreloader({
-  brandLabel,
   brandLogoUrl,
   durationMs = 2000,
   maxWaitMs = 3200,
 }: MiniSitePreloaderProps) {
   const [phase, setPhase] = useState<PreloaderPhase>("loading");
   const [progress, setProgress] = useState(0);
-  const [loadedLogoUrl, setLoadedLogoUrl] = useState<string>();
-  const checkLogoLoaded = useCallback((image: HTMLImageElement | null) => {
-    if (image?.complete && image.naturalWidth > 0) setLoadedLogoUrl(brandLogoUrl);
-  }, [brandLogoUrl]);
-
-  const [firstName, ...remainingNames] = brandLabel?.trim().normalize().split(/\s+/) ?? [];
-  const firstLine = Array.from(firstName ?? "");
-  const secondLine = Array.from(remainingNames.join(" "));
-  const letterCount = firstLine.length + secondLine.length;
-  const letterIntervalMs = Math.min(145, 2400 / Math.max(1, letterCount));
-  const linePauseMs = secondLine.length ? NAME_LINE_PAUSE_MS : 0;
-  const nameReadyMs = NAME_START_MS + (letterCount - 1) * letterIntervalMs + linePauseMs + NAME_STROKE_MS + NAME_SETTLE_MS;
-  const holdBeforeFadeMs = Math.max(400, durationMs - CONTENT_FADE_MS, nameReadyMs);
+  const holdBeforeFadeMs = Math.max(400, durationMs - CONTENT_FADE_MS);
 
 
   useEffect(() => {
@@ -217,7 +198,7 @@ export function MiniSitePreloader({
       setProgress(100);
       setPhase("fading");
 
-      // Inicia a revelação após a saída do nome e do contador.
+      // Inicia a revelação após a saída da logo e do contador.
       openTimer = window.setTimeout(() => {
         if (cancelled) return;
 
@@ -314,46 +295,14 @@ export function MiniSitePreloader({
           </>
         )}
 
-        {brandLogoUrl && (
+        <div className="psi-preloader-logo psi-preloader-content" aria-hidden="true">
           <img
-            ref={checkLogoLoaded}
             src={brandLogoUrl}
             alt=""
-            className="psi-preloader-logo psi-preloader-content"
-            data-logo-ready={loadedLogoUrl === brandLogoUrl}
-            onLoad={() => setLoadedLogoUrl(brandLogoUrl)}
-            aria-hidden="true"
+            fetchPriority="high"
+            className="psi-preloader-logo-fill"
           />
-        )}
-
-        {firstName && (
-          <div
-            className="psi-preloader-brand psi-preloader-content"
-            aria-hidden="true"
-            style={{
-              "--preloader-name-fit": `${155 / Math.max(firstLine.length, secondLine.length, 1)}vw`,
-              "--preloader-stroke-duration": `${NAME_STROKE_MS}ms`,
-            } as React.CSSProperties}
-          >
-            {[firstLine, secondLine].filter((line) => line.length > 0).map((line, lineIndex) => (
-              <svg className="psi-preloader-name-line" key={lineIndex}>
-                <text x="50%" y=".82em" textAnchor="middle">
-                  {line.map((letter, index) => (
-                    <tspan
-                      key={index}
-                      data-preloader-letter
-                      style={{
-                        animationDelay: `${NAME_START_MS + (index + lineIndex * firstLine.length) * letterIntervalMs + lineIndex * linePauseMs}ms`,
-                      }}
-                    >
-                      {letter}
-                    </tspan>
-                  ))}
-                </text>
-              </svg>
-            ))}
-          </div>
-        )}
+        </div>
 
         <div className="psi-preloader-counter psi-preloader-content" aria-hidden="true">
           <span className="psi-preloader-label">Carregando</span>

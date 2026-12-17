@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const root = process.cwd();
 
-test("1. Componente MiniSitePreloader exibe nome em duas linhas e contador no canto com transição em degradê", () => {
+test("1. Componente MiniSitePreloader exibe a logo central e o contador no canto com transição em degradê", () => {
   const preloaderPath = path.join(root, "src", "components", "minisite", "site-preloader.tsx");
   assert.ok(fs.existsSync(preloaderPath), "Arquivo src/components/minisite/site-preloader.tsx deve existir");
 
@@ -13,9 +13,8 @@ test("1. Componente MiniSitePreloader exibe nome em duas linhas e contador no ca
 
   assert.ok(src.includes('id="psi-site-preloader"'), "Deve expor container #psi-site-preloader");
   assert.ok(src.includes("durationMs = 2000"), "Duração padrão do carregamento deve ser de 2 segundos (2000ms)");
-  assert.match(src, /\[firstName, \.\.\.remainingNames\]/);
-  assert.ok(src.includes("[firstLine, secondLine]") && src.includes("data-preloader-letter"));
-  assert.ok(src.includes("remainingNames.join"));
+  assert.match(src, /psi-preloader-logo psi-preloader-content[^>]*>\s*<img\s+src=\{brandLogoUrl\}/);
+  assert.ok(src.includes("grid place-items-center"));
   assert.ok(src.includes("Carregando") && src.includes("data-preloader-percent"));
   assert.ok(src.includes("psi-preloader-counter") && src.includes("tabular-nums"));
   assert.ok(src.includes("[0, 170, 340]") && src.includes('className="psi-preloader-wave"'));
@@ -60,8 +59,8 @@ test("2. Integração na home (/), coordenação com Hero e travamento de vídeo
     "page.tsx deve importar MiniSitePreloader"
   );
   assert.ok(
-    /<MiniSitePreloader\s+brandLabel=\{professionalName\}\s+brandLogoUrl=\{useMarianaHero \? clinicLogo : undefined\}\s+durationMs=\{2000\}\s+\/>/.test(pageSrc),
-    "page.tsx deve passar professionalName e 2000ms ao MiniSitePreloader"
+    /<MiniSitePreloader\s+brandLogoUrl=\{clinicLogo\}\s+durationMs=\{2000\}\s+\/>/.test(pageSrc),
+    "page.tsx deve passar a logo da clínica e 2000ms ao MiniSitePreloader"
   );
 
   // Todos os players públicos na home aguardam o preloader antes de iniciar o vídeo
@@ -87,12 +86,13 @@ test("2. Integração na home (/), coordenação com Hero e travamento de vídeo
     "MiniSiteMotionController deve possuir failsafe caso o evento do preloader não dispare"
   );
 
-  assert.match(cssSrc, /--preloader-base: var\(--button-bg, var\(--primary/);
+  assert.match(cssSrc, /\.public-floral-background,\s*\.psi-preloader \{[^}]*--public-floral-surface:/s);
   assert.match(cssSrc, /\.psi-preloader-counter \{[^}]*right:[^}]*bottom:/s);
   assert.ok(cssSrc.includes("@keyframes psiPreloaderWave") && cssSrc.includes("--preloader-wave-radius: 76vmax") && cssSrc.includes("circle at center"));
   assert.ok(cssSrc.includes("backdrop-filter: url(#psi-water-refraction)") && cssSrc.includes("@keyframes psiPreloaderWaterDissolve"));
   assert.ok(cssSrc.includes("@keyframes psiPreloaderFade"));
-  assert.ok(cssSrc.includes('@keyframes psiPreloaderWriteLetter'));
-  assert.match(cssSrc, /\.psi-preloader\[data-preloader-state="opening"\]::before \{[^}]*background: var\(--preloader-base\)/s);
+  assert.match(cssSrc, /@keyframes psiPreloaderLogoFill\s*\{\s*from\s*\{\s*clip-path: polygon\(0 105%/);
+  assert.match(cssSrc, /clip-path: polygon\(0 -5%/);
+  assert.match(cssSrc, /\.psi-preloader\[data-preloader-state="opening"\]::before \{[^}]*background: var\(--public-floral-surface\)/s);
   assert.ok(pageSrc.includes("MiniSitePreloader"));
 });

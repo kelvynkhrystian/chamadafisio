@@ -383,11 +383,7 @@ export default async function HomePage() {
         </script>
       )}
       {/* ================= TELA DE CARREGAMENTO DO SITE ================= */}
-      <MiniSitePreloader
-        brandLabel={professionalName}
-        brandLogoUrl={useMarianaHero ? clinicLogo : undefined}
-        durationMs={2000}
-      />
+      <MiniSitePreloader brandLogoUrl={clinicLogo} durationMs={2000} />
 
       {/* ================= TOP NAVIGATION (DESKTOP & MOBILE STICKY HEADER) ================= */}
       <MiniSiteHeader

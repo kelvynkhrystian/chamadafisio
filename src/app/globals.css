@@ -574,11 +574,9 @@ html:is(:active-view-transition-type(booking-forward), :active-view-transition-t
   overflow-clip-margin: 3px;
 }
 
-/* A mesma cor do botão produz as tonalidades do preloader. */
 .psi-preloader {
-  --preloader-base: var(--button-bg, var(--primary, #c34700));
-  color: var(--button-fg, #ffffff);
-  background: var(--preloader-base);
+  color: var(--primary-text, #465b3e);
+  background: var(--public-floral-surface);
 }
 
 html[data-home-preload] .minisite-root:has(.psi-preloader:is([data-preloader-state="loading"], [data-preloader-state="fading"])) {
@@ -615,7 +613,7 @@ html[data-home-preload] .minisite-root:has(.psi-preloader:is([data-preloader-sta
     content: "";
     position: absolute;
     inset: 0;
-    background: var(--preloader-base);
+    background: var(--public-floral-surface);
     animation: psiPreloaderWaterDissolve var(--preloader-transition-time) ease-in-out both;
   }
 
@@ -664,72 +662,52 @@ html[data-home-preload] .minisite-root:has(.psi-preloader:is([data-preloader-sta
 }
 
 .minisite-name,
-.psi-preloader-brand,
 .psi-preloader-percent {
   font-family: var(--font-playfair), var(--font-display), Georgia, serif;
 }
 
-.minisite-name,
-.psi-preloader-brand {
+.minisite-name {
   font-style: italic;
   font-weight: 500;
   letter-spacing: -.035em;
 }
 
 .psi-preloader-logo {
-  position: absolute;
-  top: max(clamp(1.25rem, 3vw, 3.5rem), env(safe-area-inset-top));
-  right: max(clamp(1.25rem, 3vw, 3.5rem), env(safe-area-inset-right));
-  width: 6.5rem;
-  height: auto;
-  filter: brightness(0) invert(1);
+  inline-size: min(55vw, 48svh, 15rem);
+  aspect-ratio: 1;
   pointer-events: none;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .psi-preloader-logo {
-    transform: perspective(720px) rotateY(90deg);
-  }
-
-  .psi-preloader-logo[data-logo-ready="true"] {
-    animation: psiPreloaderLogoSpin 1.9s linear infinite;
-  }
-}
-
-@keyframes psiPreloaderLogoSpin {
-  from { transform: perspective(720px) rotateY(90deg); }
-  to { transform: perspective(720px) rotateY(450deg); }
-}
-
-.psi-preloader-brand {
-  position: relative;
-  inline-size: calc(100% - 2rem);
-  font-size: min(var(--preloader-name-fit), clamp(2.75rem, 9vw, 6rem));
-  line-height: .96;
-}
-
-.psi-preloader-name-line {
-  display: block;
-  width: 100%;
-  height: .98em;
-  overflow: visible;
-  fill: currentColor;
-  white-space: pre;
+.psi-preloader-logo-fill {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  filter: saturate(1.15);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .psi-preloader-brand [data-preloader-letter] {
-    stroke: currentColor;
-    stroke-width: .009em;
-    stroke-dasharray: 5em;
-    animation: psiPreloaderWriteLetter var(--preloader-stroke-duration) ease-out both;
+  .psi-preloader-logo-fill {
+    animation: psiPreloaderLogoFill calc(var(--preloader-hold-time) * .9) linear both;
   }
 }
 
-@keyframes psiPreloaderWriteLetter {
-  from { stroke-dashoffset: 5em; fill-opacity: 0; stroke-opacity: 1; }
-  65% { fill-opacity: 0; stroke-opacity: 1; }
-  to { stroke-dashoffset: 0; fill-opacity: 1; stroke-opacity: 0; }
+@keyframes psiPreloaderLogoFill {
+  from {
+    clip-path: polygon(0 105%, 12.5% 105%, 25% 105%, 37.5% 105%, 50% 105%, 62.5% 105%, 75% 105%, 87.5% 105%, 100% 105%, 100% 105%, 0 105%);
+    opacity: 0;
+  }
+  33% {
+    clip-path: polygon(0 67%, 12.5% 65%, 25% 65%, 37.5% 67%, 50% 70%, 62.5% 71%, 75% 70%, 87.5% 68%, 100% 66%, 100% 105%, 0 105%);
+    opacity: .8;
+  }
+  66% {
+    clip-path: polygon(0 34%, 12.5% 36%, 25% 37%, 37.5% 36%, 50% 33%, 62.5% 31%, 75% 31%, 87.5% 33%, 100% 35%, 100% 105%, 0 105%);
+    opacity: 1;
+  }
+  to {
+    clip-path: polygon(0 -5%, 12.5% -5%, 25% -5%, 37.5% -5%, 50% -5%, 62.5% -5%, 75% -5%, 87.5% -5%, 100% -5%, 100% 105%, 0 105%);
+    opacity: 1;
+  }
 }
 
 .hero-written-outline {
@@ -795,13 +773,13 @@ html[data-home-preload] .minisite-root:has(.psi-preloader:is([data-preloader-sta
   position: absolute;
   inset: auto 0 0;
   height: 2px;
-  background: rgb(255 255 255 / 0.22);
+  background: color-mix(in srgb, currentColor 20%, transparent);
 }
 
 .psi-preloader-track > div {
   height: 100%;
   transform-origin: left center;
-  background: white;
+  background: currentColor;
 }
 
 .psi-preloader-counter {
@@ -838,7 +816,6 @@ html[data-home-preload] .minisite-root:has(.psi-preloader:is([data-preloader-sta
   transition: opacity 180ms ease-out;
 }
 
-.psi-preloader[data-preloader-state="fading"] .psi-preloader-brand,
 .psi-preloader[data-preloader-state="fading"] .psi-preloader-logo,
 .psi-preloader[data-preloader-state="opening"] .psi-preloader-content {
   opacity: 0;
@@ -866,11 +843,16 @@ html[data-home-preload] .minisite-root:has(.psi-preloader:is([data-preloader-sta
   }
 }
 
-.public-floral-background {
+.public-floral-background,
+.psi-preloader {
   --floral-overlay: color-mix(in srgb, var(--public-page-bg) 95.5%, transparent);
-  background:
+  --public-floral-surface:
     linear-gradient(var(--floral-overlay), var(--floral-overlay)),
     url("/mariana/floral.png") center top / 310px repeat var(--public-page-bg);
+}
+
+.public-floral-background {
+  background: var(--public-floral-surface);
 }
 
 .minisite-root,
