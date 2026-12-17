@@ -270,7 +270,7 @@ a.whatsapp:hover {
   }
 
   .portrait {
-    animation: portrait-in 2125ms 200ms cubic-bezier(.2, .65, .25, 1) both;
+    animation: portrait-reveal 2500ms cubic-bezier(.3, .15, .25, 1) both;
   }
 
   .logo,
@@ -284,7 +284,8 @@ a.whatsapp:hover {
   to { opacity: var(--logo-opacity); rotate: 1turn; }
 }
 
-@keyframes portrait-in {
-  from { opacity: 0; translate: var(--portrait-x) 3rem; clip-path: inset(100% 0 0); }
-  to { opacity: 1; translate: var(--portrait-x) 0; clip-path: inset(0); }
+@keyframes portrait-reveal {
+  from { opacity: 0; clip-path: ellipse(0% 0% at 50% 24%); }
+  24% { opacity: 1; }
+  to { opacity: 1; clip-path: ellipse(90% 115% at 50% 24%); }
 }

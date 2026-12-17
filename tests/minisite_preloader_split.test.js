@@ -12,7 +12,7 @@ test("1. Componente MiniSitePreloader exibe a logo central e o contador no canto
   const src = fs.readFileSync(preloaderPath, "utf-8");
 
   assert.ok(src.includes('id="psi-site-preloader"'), "Deve expor container #psi-site-preloader");
-  assert.ok(src.includes("durationMs = 2000"), "Duração padrão do carregamento deve ser de 2 segundos (2000ms)");
+  assert.ok(src.includes("durationMs = 3000"), "Duração padrão do carregamento deve ser de 3 segundos");
   assert.match(src, /psi-preloader-logo psi-preloader-content[^>]*>\s*<img\s+src=\{brandLogoUrl\}/);
   assert.ok(src.includes("grid place-items-center"));
   assert.ok(src.includes("Carregando") && src.includes("data-preloader-percent"));
@@ -59,8 +59,8 @@ test("2. Integração na home (/), coordenação com Hero e travamento de vídeo
     "page.tsx deve importar MiniSitePreloader"
   );
   assert.ok(
-    /<MiniSitePreloader\s+brandLogoUrl=\{clinicLogo\}\s+durationMs=\{2000\}\s+\/>/.test(pageSrc),
-    "page.tsx deve passar a logo da clínica e 2000ms ao MiniSitePreloader"
+    /<MiniSitePreloader\s+brandLogoUrl=\{clinicLogo\}\s+\/>/.test(pageSrc),
+    "page.tsx deve passar a logo da clínica ao MiniSitePreloader e usar a duração padrão"
   );
 
   // Todos os players públicos na home aguardam o preloader antes de iniciar o vídeo

@@ -5,7 +5,7 @@ import React, { useEffect, useState } from "react";
 export interface MiniSitePreloaderProps {
   /** Logo exibida no centro da tela durante o carregamento */
   brandLogoUrl: string;
-  /** Duração total da fase de carregamento antes da transição (padrão: 2000ms) */
+  /** Duração total da fase de carregamento antes da transição (padrão: 3000ms) */
   durationMs?: number;
   /** Teto máximo de espera por mídia/fontes para nunca travar o acesso (padrão: 3200ms) */
   maxWaitMs?: number;
@@ -92,7 +92,7 @@ function waitForHeroAssets(timeoutMs: number): Promise<void> {
 
 export function MiniSitePreloader({
   brandLogoUrl,
-  durationMs = 2000,
+  durationMs = 3000,
   maxWaitMs = 3200,
 }: MiniSitePreloaderProps) {
   const [phase, setPhase] = useState<PreloaderPhase>("loading");
