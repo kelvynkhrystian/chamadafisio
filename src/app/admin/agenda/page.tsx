@@ -9,6 +9,7 @@ import { buildWhatsAppLink } from "@/lib/phone-utils";
 import { isAppointmentPaymentOutstanding } from "@/lib/appointment-payment";
 import { animateTabContent } from "@/lib/animation/gsap";
 import {
+  cn,
   formatTime,
   formatDate,
   getDayOfWeekName,
@@ -1212,7 +1213,7 @@ export default function AdminAgendaPage() {
                       </div>
 
                       {/* Lista de Consultas do dia */}
-                      <div className="flex-1 min-h-0 p-2 space-y-2 md:overflow-y-auto md:max-h-[480px] lg:max-h-none">
+                      <div className="flex-1 min-h-0 p-2 space-y-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:overflow-y-auto md:max-h-[480px] lg:max-h-none">
                         {dayAppointments.length > 0 ? (
                           dayAppointments.map((appt) => {
                             const isCancelled =
@@ -1448,7 +1449,9 @@ export default function AdminAgendaPage() {
         </div>
 
         {/* ================= COLUNA LATERAL: MINI CALENDÁRIO (1 COLUNA) ================= */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4 lg:gap-6 items-start">
+        <div className={`grid grid-cols-1 items-start gap-4 lg:gap-6 ${
+          viewMode === "list" || viewMode === "month" ? "content-start" : "md:grid-cols-2 lg:grid-cols-1"
+        }`}>
           {viewMode !== "month" && <div className="hidden sm:block">{calendarCard}</div>}
 
           {/* Resumo da Semana */}
@@ -1485,6 +1488,50 @@ export default function AdminAgendaPage() {
               </div>
             </CardContent>
           </Card>
+
+          {viewMode === "month" && (
+            <Card className="shadow-xs">
+              <CardHeader className="border-b border-[#E5E5E5] p-4 dark:border-[#333333]">
+                <CardTitle className="text-sm">Semana selecionada</CardTitle>
+                <div className="text-xs text-[#737373] dark:text-[#A6A6A6]">
+                  {formatDate(weekDays[0])} a {formatDate(weekDays[6])}
+                </div>
+              </CardHeader>
+              <CardContent className="p-3">
+                <div className="grid grid-cols-7 gap-0.5" role="group" aria-label="Dias da semana selecionada">
+                  {weekDays.map((day) => {
+                    const dateKey = calendarDateKey(day);
+                    const isSelected = dateKey === calendarDateKey(selectedDayDate);
+                    const count = isLoading ? 0 : monthlyCounts.get(dateKey) ?? 0;
+
+                    return (
+                      <button
+                        key={dateKey}
+                        type="button"
+                        aria-label={`Abrir ${WEEKDAY_FULL_NAMES[day.getDay()]}, ${formatDate(day)}`}
+                        aria-pressed={isSelected}
+                        onClick={() => changeAgendaView("day", day)}
+                        className={cn(
+                          "flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg text-xs",
+                          isSelected
+                            ? "bg-[var(--button-bg,var(--primary))] font-bold text-[var(--button-fg,#fff)]"
+                            : "hover:bg-[var(--primary)]/10"
+                        )}
+                      >
+                        <span className="text-[10px] uppercase">{WEEKDAY_FULL_NAMES[day.getDay()].slice(0, 3)}</span>
+                        <span className="tabular-nums">{day.getDate()}</span>
+                        {count > 0 && (
+                          <span className="text-[10px]" title={`${count} ${count === 1 ? "consulta" : "consultas"}`}>
+                            {count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
 

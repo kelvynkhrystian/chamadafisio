@@ -85,18 +85,13 @@ test("Analytics & Charts — 2. Admin Dashboard e Financeiro integram gráficos 
   assert.ok(paymentsRouteSrc.includes("byMethod"), "api/payments deve retornar analytics.byMethod");
 
   // UI utiliza componentes de gráfico e mantém Light Mode branco+laranja e Dark Mode fosco com destaque laranja
-  assert.ok(adminSrc.includes("LollipopPerformanceChart"), "Dashboard deve incluir gráfico interativo Lollipop");
+  assert.ok(!adminSrc.includes("Desempenho &amp; Receita"));
   assert.ok(!adminSrc.includes("RadialArcProgress"), "Dashboard não deve exibir medidor radial Acompanhamento do Mês");
   assert.ok(!adminSrc.includes("Acompanhamento do Mês"), "Card Acompanhamento do Mês deve ser removido do Painel Geral");
   assert.ok(!adminSrc.includes("Resumo Financeiro"), "Card Resumo Financeiro deve ser removido do Painel Geral");
-  assert.ok(adminSrc.includes("MiniSparkline"), "Dashboard deve incluir sparklines reais nos KPIs");
   assert.ok(!adminSrc.includes("Ao Vivo"), "Dashboard não deve exibir badge Ao Vivo");
   assert.ok(!adminSrc.includes("text-white dark:text-[#C0C0C0]"), "Ícones de botões outline em Light Mode não devem usar text-white");
-  assert.ok(
-    adminSrc.includes("bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))]"),
-    "Controles não preenchidos do Dashboard devem usar botão branco com letra laranja no Light Mode"
-  );
-  assert.ok(adminSrc.includes("height={240}"), "Gráfico Desempenho & Receita deve utilizar altura compacta de 240px no Dashboard");
+  assert.ok(adminSrc.includes("selectOverviewPoints"), "Dashboard deve usar o período selecionado nos indicadores");
   assert.ok(adminSrc.includes("useGSAP") && adminSrc.includes("isDashboardReady"), "Dashboard deve executar animação única de entrada sem flicker");
   assert.ok(
     adminLayoutSrc.includes('pathname !== "/admin" && "admin-page-stage"'),
@@ -128,7 +123,9 @@ test("Analytics & Charts — 2. Admin Dashboard e Financeiro integram gráficos 
     "Logo do Site deve rolar suavemente ao Hero (#inicio) quando já estiver na home ou navegar para /"
   );
 
-  assert.ok(financeSrc.includes("StemPerformanceChart"), "Financeiro deve incluir gráfico de evolução temporal");
+  assert.ok(financeSrc.includes("StemPerformanceChart"), "Financeiro deve usar o gráfico de evolução do PSI");
+  assert.ok(financeSrc.indexOf("<OverviewPeriodFilter") < financeSrc.indexOf("<StemPerformanceChart"));
+  assert.ok(financeSrc.includes("points={chartPoints}"), "O filtro do cabeçalho deve controlar os dados do gráfico");
   assert.ok(financeSrc.includes("PaymentMethodsDonutChart"), "Financeiro deve incluir gráfico donut de meios e status");
   assert.ok(!financeSrc.includes("bg-purple-50"), "Card de Receita Simulada não deve ter lavagem roxa no Light Mode");
 

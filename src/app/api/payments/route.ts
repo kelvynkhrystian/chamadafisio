@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
-import { buildRevenueSeries, resolveSafeTz } from "@/lib/analytics-series";
+import { buildRevenueSeries, getDatePartsInTz, resolveSafeTz } from "@/lib/analytics-series";
+import { OVERVIEW_PERIOD_OPTIONS } from "@/lib/admin-overview-period";
 import { getActivePaymentOptions } from "@/lib/payments/registry";
 import {
   expireStaleOnlinePayments,
   getOnlinePaymentExpiresAt,
   isOnlineCheckoutMethod,
 } from "@/lib/payments/expiration";
+
+const periodSchema = z.enum(OVERVIEW_PERIOD_OPTIONS).nullable();
 
 export async function GET(req: NextRequest) {
   try {
@@ -17,6 +21,10 @@ export async function GET(req: NextRequest) {
     const status = searchParams.get("status");
     const method = searchParams.get("method");
     const patientId = searchParams.get("patientId");
+    const period = periodSchema.safeParse(searchParams.get("period"));
+    if (!period.success) {
+      return NextResponse.json({ error: "Período inválido." }, { status: 400 });
+    }
 
     const where: Record<string, unknown> = {};
 
@@ -34,7 +42,7 @@ export async function GET(req: NextRequest) {
       console.warn("[Payments] Aviso ao expirar faturas online pendentes:", err)
     );
 
-    const [payments, systemSettings, activePaymentOptions] = await Promise.all([
+    const [allPayments, systemSettings, activePaymentOptions] = await Promise.all([
       prisma.payment.findMany({
         where,
         include: {
@@ -62,6 +70,18 @@ export async function GET(req: NextRequest) {
 
     const tz = resolveSafeTz(systemSettings?.timezone);
     const now = new Date();
+    const { year, month, day, dayKey } = getDatePartsInTz(now, tz);
+    const selectedPeriod = period.data;
+    const startDay = selectedPeriod === "6m"
+      ? new Date(Date.UTC(year, month - 6, 1))
+      : new Date(Date.UTC(year, month - 1, day - (selectedPeriod === "30d" ? 29 : selectedPeriod === "7d" ? 6 : 0)));
+    const startKey = startDay.toISOString().slice(0, 10);
+    const payments = selectedPeriod
+      ? allPayments.filter((payment) => {
+        const paymentDay = getDatePartsInTz(payment.confirmedAt ?? payment.createdAt, tz).dayKey;
+        return paymentDay >= startKey && paymentDay <= dayKey;
+      })
+      : allPayments;
 
     // Calcula agregados com distinção rigorosa de real vs simulado
     let totalRealApprovedCents = 0;
@@ -224,7 +244,7 @@ export async function GET(req: NextRequest) {
       totalCount > 0 ? Math.round((approvedCount / totalCount) * 100) : 0;
 
     const series = buildRevenueSeries({
-      payments,
+      payments: payments.filter((payment) => payment.status !== "PENDING" || !payment.isSimulated),
       timezone: tz,
       referenceDate: now,
     });

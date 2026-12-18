@@ -1,22 +1,18 @@
 "use client";
 
-import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
+import { OverviewPeriodFilter } from "@/components/admin/overview-controls";
+import { MiniSparkline } from "@/components/admin/analytics-charts";
+import { OVERVIEW_PERIOD_OPTIONS, selectOverviewPoints, type OverviewPeriod } from "@/lib/admin-overview-period";
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
-import {
-  animatePageEnter,
-  animateKpiEntrance,
-  gsap,
-  isReducedMotion,
-  useGSAP,
-} from "@/lib/animation/gsap";
+import { gsap, isReducedMotion, useGSAP } from "@/lib/animation/gsap";
 import {
   formatBRL,
   formatTime,
   formatDate,
   formatActivityAction,
   formatAppointmentStatus,
-  resolveMeetingEntryHref,
+  cn,
 } from "@/lib/utils";
 import {
   Card,
@@ -25,59 +21,31 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
+import styles from "./dashboard.module.css";
 import {
-  MiniSparkline,
-  LollipopPerformanceChart,
-} from "@/components/admin/analytics-charts";
-import {
-  Calendar,
   Users,
-  Clock,
   DollarSign,
-  Video,
-  Plus,
   ArrowRight,
   HardDrive,
   CalendarCheck,
-  TrendingUp,
-  TrendingDown,
   Activity,
-  Globe,
   Mail,
   AlertTriangle,
-  BarChart3,
+  XCircle,
 } from "pulsoicon-react";
 
 interface PerformanceBucket {
-  dateKey?: string;
-  monthKey?: string;
-  label: string;
   totalCents: number;
-  presentialCents: number;
-  onlineCents: number;
-  packageCents: number;
-  simulatedCents: number;
   sessionsCount: number;
+  cancelledCount: number;
 }
 
 interface DashboardData {
   timezone?: string;
-  adminDisplayName?: string;
-  todayAppointments: Array<{
-    id: string;
-    startAt: string;
-    endAt: string;
-    modality: string;
-    status: string;
-    patient: { fullName: string; phone: string };
-    service: { name: string; durationMinutes: number };
-    meetingUrlSnapshot?: string;
-  }>;
   nextAppointments: Array<{
     id: string;
+    patientId: string;
     startAt: string;
     endAt: string;
     modality: string;
@@ -86,14 +54,8 @@ interface DashboardData {
     service: { name: string; durationMinutes: number };
   }>;
   activePatientsCount: number;
-  pendingApprovalsCount: number;
+  todayAppointments?: Array<{ id: string }>;
   pendingPaymentsCount: number;
-  pendingBalanceCents: number;
-  revenueMonth: {
-    realCents: number;
-    simulatedCents: number;
-    totalCombinedCents: number;
-  };
   storage: {
     fileCount: number;
     totalBytes: number;
@@ -114,33 +76,7 @@ interface DashboardData {
     hasFailures: boolean;
   };
   analytics?: {
-    todaySummary: {
-      total: number;
-      completed: number;
-      online: number;
-      presential: number;
-      completionRatePct: number;
-    };
-    monthSummary: {
-      realCents: number;
-      prevMonthRealCents: number;
-      simulatedCents: number;
-      revenueDeltaPct: number;
-      patientsDeltaPct: number;
-      patientsLast30: number;
-      monthAppointmentsTotal: number;
-      monthCompletedCount: number;
-      monthConfirmedCount: number;
-      monthCancelledCount: number;
-      monthCompletionPct: number;
-      collectionRatePct: number;
-    };
-    sparklines: {
-      revenue7d: number[];
-      appointments7d: number[];
-      patients7d: number[];
-      pending7d: number[];
-    };
+    sparklines?: { patients7d: number[] };
     performanceSeries: {
       days30: PerformanceBucket[];
       months6: PerformanceBucket[];
@@ -148,66 +84,80 @@ interface DashboardData {
   };
 }
 
-function getTimeGreeting(tz?: string): string {
-  try {
-    const hourStr = new Intl.DateTimeFormat("pt-BR", {
-      timeZone: tz || "America/Sao_Paulo",
-      hour: "2-digit",
-      hour12: false,
-    }).format(new Date());
-    const hour = parseInt(hourStr, 10);
-    if (hour < 12) return "Bom dia";
-    if (hour < 18) return "Boa tarde";
-    return "Boa noite";
-  } catch {
-    return "Olá";
-  }
+function DashboardMetric({ label, value, description, icon: Icon, sparkline, sparklineLabel, highlight }: {
+  label: string;
+  value: string | number;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+  sparkline?: number[];
+  sparklineLabel?: string;
+  highlight?: "always" | "desktop";
+}) {
+  const sparklineValues = sparkline?.length === 1 ? [sparkline[0], sparkline[0]] : sparkline;
+
+  return (
+    <div data-dashboard-section="bottom" data-highlight={highlight} className={cn(
+      styles.metric,
+      "flex min-h-[108px] min-w-0 flex-col justify-between gap-2 rounded-2xl border border-[#E5E5E5] bg-white p-3.5 text-[var(--metric-fg,#171717)] dark:border-[#2C2C2C] dark:bg-[#1A1A1A] dark:text-[var(--metric-fg,#F5F5F5)] md:min-h-[122px] xl:px-5"
+    )}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold leading-tight text-[var(--metric-fg,#555555)] dark:text-[var(--metric-fg,#B8B8B8)]">{label}</span>
+        <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-xl [background-color:var(--metric-icon-bg,color-mix(in_srgb,var(--primary)_10%,transparent))] text-[var(--metric-fg,var(--primary-text,var(--primary)))] dark:text-[var(--metric-fg,#C5CEBF)] md:size-8">
+          <Icon className="size-4" />
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 break-words font-heading text-lg font-bold leading-tight tracking-tight tabular-nums md:text-2xl 2xl:text-[28px]">{value}</p>
+        {sparklineValues && sparklineValues.length > 0 && (
+          <div
+            className="hidden max-w-[72px] min-w-0 flex-1 lg:block 2xl:max-w-24"
+            role={sparklineLabel ? "img" : undefined}
+            aria-label={sparklineLabel}
+            title={sparklineLabel}
+          >
+            <MiniSparkline values={sparklineValues} color="var(--metric-line, var(--primary))" height={28} />
+          </div>
+        )}
+      </div>
+      <p className="text-[11px] leading-snug text-[var(--metric-fg,#666666)] dark:text-[var(--metric-fg,#A6A6A6)]">{description}</p>
+    </div>
+  );
 }
 
 export default function AdminDashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [chartWindow, setChartWindow] = useState<"14d" | "30d" | "6m">("14d");
-  const [seriesFilter, setSeriesFilter] = useState<"all" | "presential" | "online" | "package">("all");
+  const [period, setPeriod] = useState<OverviewPeriod>("30d");
   const pageRef = useRef<HTMLDivElement>(null);
-  const kpiGridRef = useRef<HTMLDivElement>(null);
   const isDashboardReady = !isLoading && Boolean(data);
 
   useGSAP(
     () => {
-      if (!isDashboardReady || !pageRef.current) return;
+      if (!isDashboardReady || !pageRef.current || isReducedMotion()) return;
 
-      if (isReducedMotion()) {
-        gsap.set(pageRef.current, { clearProps: "opacity,transform" });
-        if (kpiGridRef.current) {
-          gsap.set(kpiGridRef.current.children, { clearProps: "opacity,transform" });
-        }
-        return;
-      }
-
-      animatePageEnter(pageRef.current);
-      if (kpiGridRef.current) {
-        animateKpiEntrance(kpiGridRef.current.children);
-      }
-
+      const desktop = window.matchMedia("(min-width: 64rem)").matches;
       const sections = pageRef.current.querySelectorAll("[data-dashboard-section]");
-      if (sections.length > 0) {
-        gsap.killTweensOf(sections);
-        gsap.fromTo(
-          sections,
-          { opacity: 0, y: 10 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.22,
-            stagger: 0.045,
-            delay: 0.03,
-            ease: "power2.out",
-            overwrite: "auto",
-            clearProps: "opacity,transform",
-          }
-        );
-      }
+      gsap.fromTo(
+        sections,
+        {
+          opacity: 0,
+          x: (_: number, section: HTMLElement) => {
+            if (!desktop) return 0;
+            const direction = section.dataset.dashboardSection;
+            return direction === "left" ? -24 : direction === "right" ? 24 : 0;
+          },
+          y: (_: number, section: HTMLElement) => desktop && section.dataset.dashboardSection !== "bottom" ? 0 : 18,
+        },
+        {
+          opacity: 1,
+          x: 0,
+          y: 0,
+          duration: 0.48,
+          stagger: 0.065,
+          ease: "power3.out",
+          clearProps: "opacity,transform",
+        }
+      );
     },
     { scope: pageRef, dependencies: [isDashboardReady] }
   );
@@ -245,571 +195,98 @@ export default function AdminDashboardPage() {
   if (isLoading || !data) {
     return (
       <div key="dashboard-skeleton" className="space-y-4 sm:space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-2 animate-pulse">
-            <div className="h-4 w-32 bg-[#E5E5E5] dark:bg-[#202020] rounded-lg" />
-            <div className="h-8 w-56 sm:w-64 bg-[#E5E5E5] dark:bg-[#242424] rounded-xl" />
-            <div className="h-4 w-full max-w-xs sm:w-80 bg-[#E5E5E5] dark:bg-[#202020] rounded-lg" />
-          </div>
-          <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto animate-pulse">
-            <div className="h-10 sm:w-36 bg-[#E5E5E5] dark:bg-[#242424] rounded-xl" />
-            <div className="h-10 sm:w-36 bg-[#E5E5E5] dark:bg-[#242424] rounded-xl" />
-          </div>
+        <div className="flex flex-col gap-4 animate-pulse lg:flex-row lg:justify-between">
+          <div className="h-8 w-56 sm:w-64 bg-[#E5E5E5] dark:bg-[#242424] rounded-xl" />
+          <div className="h-10 w-full max-w-md bg-[#E5E5E5] dark:bg-[#242424] rounded-xl lg:max-w-72" />
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 animate-pulse">
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="h-28 sm:h-36 bg-white dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-[#2C2C2C] rounded-2xl p-3.5 sm:p-5"
+              className="h-[108px] bg-white dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-[#2C2C2C] rounded-2xl md:h-[122px]"
             />
           ))}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-pulse">
-          <div className="lg:col-span-8 h-72 sm:h-80 bg-white dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-[#2C2C2C] rounded-2xl" />
-          <div className="lg:col-span-4 h-72 sm:h-80 bg-white dark:bg-[#1A1A1A] border border-[#E5E5E5] dark:border-[#2C2C2C] rounded-2xl" />
+        <div className="grid grid-cols-1 gap-4 animate-pulse lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className="h-52 rounded-2xl border border-[#E5E5E5] bg-white dark:border-[#2C2C2C] dark:bg-[#1A1A1A]" />
+          <div className="h-52 rounded-2xl border border-[#E5E5E5] bg-white dark:border-[#2C2C2C] dark:bg-[#1A1A1A]" />
         </div>
       </div>
     );
   }
 
-  const todayCount = data?.todayAppointments?.length ?? 0;
-  const firstName = (data.adminDisplayName || "Profissional").split(" ")[0];
-  const monthSummary = data.analytics?.monthSummary;
-  const todaySummary = data.analytics?.todaySummary;
-  const sparklines = data.analytics?.sparklines;
-
-  const rawBuckets: PerformanceBucket[] =
-    chartWindow === "6m"
-      ? data.analytics?.performanceSeries.months6 || []
-      : chartWindow === "30d"
-      ? data.analytics?.performanceSeries.days30 || []
-      : (data.analytics?.performanceSeries.days30 || []).slice(-14);
-
-  const pickBucketValue = (b: PerformanceBucket): number => {
-    if (seriesFilter === "presential") return b.presentialCents;
-    if (seriesFilter === "online") return b.onlineCents;
-    if (seriesFilter === "package") return b.packageCents;
-    return b.totalCents;
-  };
-
-  const chartData = rawBuckets.map((b, idx) => ({
-    key: b.dateKey || b.monthKey || String(idx),
-    label: b.label,
-    valueCents: pickBucketValue(b),
-    secondaryValueCents: seriesFilter === "all" ? b.simulatedCents : 0,
-    count: b.sessionsCount,
-    countLabel: b.sessionsCount === 1 ? "sessão" : "sessões",
-  }));
-
-  const windowTotalCents = chartData.reduce((sum, item) => sum + item.valueCents, 0);
-  const windowSessionsTotal = chartData.reduce((sum, item) => sum + (item.count || 0), 0);
-  const activeBuckets = chartData.filter((d) => d.valueCents > 0);
-  const avgBucketCents =
-    activeBuckets.length > 0 ? Math.round(windowTotalCents / activeBuckets.length) : 0;
-  const bestBucket = chartData.reduce<{ label: string; valueCents: number }>(
-    (best, cur) => (cur.valueCents > best.valueCents ? { label: cur.label, valueCents: cur.valueCents } : best),
-    { label: "—", valueCents: 0 }
+  const points = selectOverviewPoints(
+    period,
+    data.analytics?.performanceSeries.days30 ?? [],
+    data.analytics?.performanceSeries.months6 ?? []
   );
-
-  const revenueDeltaPct = monthSummary?.revenueDeltaPct ?? 0;
-  const hasPrevRevenue = (monthSummary?.prevMonthRealCents ?? 0) > 0;
-
-  // Princípio de Pareto (80/20): identifica o próximo atendimento ativo para acesso em 1 clique
-  const nowMs = Date.now();
-  const nextActiveToday = (data.todayAppointments || []).find(
-    (a) =>
-      a.status !== "CANCELLED" &&
-      a.status !== "LATE_CANCELLED" &&
-      a.status !== "COMPLETED" &&
-      new Date(a.endAt).getTime() >= nowMs
-  );
-  const nextSpotlightAppt =
-    nextActiveToday ||
-    (data.nextAppointments || []).find(
-      (a) => a.status !== "CANCELLED" && a.status !== "LATE_CANCELLED" && a.status !== "COMPLETED"
-    ) ||
-    null;
-  const isSpotlightToday = Boolean(nextActiveToday);
+  const todayCount = data.todayAppointments?.length ?? 0;
+  const revenue = points.map((point) => point.totalCents);
+  const appointments = points.map((point) => point.sessionsCount);
+  const cancellations = points.map((point) => point.cancelledCount ?? 0);
+  const patientRegistrations = data.analytics?.sparklines?.patients7d;
+  const newPatients = patientRegistrations?.reduce((total, value) => total + value, 0) ?? 0;
 
   return (
     <div key="dashboard-ready" ref={pageRef} className="space-y-4 sm:space-y-5">
-      {/* ================= 1. GREETING & PAGE HEADER ================= */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-[#737373] dark:text-[#8C8C8C]">
-            {getTimeGreeting(data.timezone)}, {firstName}
-          </p>
-          <h1 className="font-heading text-2xl sm:text-3xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
-            Painel do Consultório
-          </h1>
-          <p className="text-xs sm:text-sm text-[#525252] dark:text-[#A6A6A6] leading-relaxed">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div data-dashboard-section="bottom">
+          <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">Painel do Consultório</h1>
+          <p className="mt-1 text-xs text-[#555555] dark:text-[#A6A6A6] sm:text-sm">
             {todayCount} {todayCount === 1 ? "atendimento hoje" : "atendimentos hoje"} ·{" "}
-            {data.pendingPaymentsCount} recebimento(s) pendente(s) · {data.activePatientsCount}{" "}
-            paciente(s) ativo(s)
+            {data.pendingPaymentsCount} {data.pendingPaymentsCount === 1 ? "recebimento pendente" : "recebimentos pendentes"} ·{" "}
+            {data.activePatientsCount} {data.activePatientsCount === 1 ? "paciente ativo" : "pacientes ativos"}
           </p>
         </div>
-
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
-          <Link href="/admin/financeiro" className="w-full sm:w-auto">
-            <Button
-              variant="outline"
-              size="md"
-              className="w-full sm:w-auto gap-1.5 sm:gap-2 px-2 sm:px-4 text-[11px] sm:text-sm min-h-[42px] sm:min-h-0 justify-center whitespace-nowrap shadow-2xs"
-            >
-              <BarChart3 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-current shrink-0" />
-              <span>Relatório Financeiro</span>
-            </Button>
-          </Link>
-          <Link href="/admin/agenda" className="w-full sm:w-auto">
-            <Button
-              size="md"
-              className="w-full sm:w-auto gap-1.5 sm:gap-2 px-2 sm:px-4 text-[11px] sm:text-sm min-h-[42px] sm:min-h-0 justify-center whitespace-nowrap shadow-sm"
-            >
-              <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-current shrink-0" />
-              <span>Novo Agendamento</span>
-            </Button>
-          </Link>
+        <div data-dashboard-section="bottom" className="w-full lg:w-auto">
+          <OverviewPeriodFilter value={period} periods={OVERVIEW_PERIOD_OPTIONS} onChange={setPeriod} appearance="buttons" />
         </div>
       </div>
 
-      {/* ================= PRÓXIMO ATENDIMENTO EM 1 CLIQUE (PRINCÍPIO DE PARETO 80/20) ================= */}
-      {nextSpotlightAppt && (
-        <div className="rounded-2xl border border-[var(--primary)]/30 bg-white dark:bg-[#191919] px-4 py-3.5 sm:px-5 sm:py-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3.5">
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-xl bg-[var(--primary)]/12 text-[var(--primary)] border border-[var(--primary)]/20 flex items-center justify-center shrink-0">
-              <Clock className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-semibold text-[var(--primary)]">
-                  {isSpotlightToday ? "Próximo atendimento de hoje" : "Próximo atendimento na agenda"}
-                </span>
-                <span className="text-[11px] font-mono tabular-nums text-[#525252] dark:text-[#A6A6A6]">
-                  {isSpotlightToday
-                    ? `${formatTime(nextSpotlightAppt.startAt, data.timezone)} às ${formatTime(nextSpotlightAppt.endAt, data.timezone)}`
-                    : `${formatDate(nextSpotlightAppt.startAt, data.timezone)} · ${formatTime(nextSpotlightAppt.startAt, data.timezone)}`}
-                </span>
-              </div>
-              <p className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5] truncate mt-0.5">
-                {nextSpotlightAppt.patient.fullName}{" "}
-                <span className="font-normal text-[#737373] dark:text-[#A6A6A6]">
-                  — {nextSpotlightAppt.service.name} ({nextSpotlightAppt.modality === "PRESENTIAL" ? "Presencial" : "Online"})
-                </span>
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
-            {"meetingUrlSnapshot" in nextSpotlightAppt &&
-            typeof nextSpotlightAppt.meetingUrlSnapshot === "string" &&
-            resolveMeetingEntryHref(nextSpotlightAppt.meetingUrlSnapshot) ? (
-              <a
-                href={resolveMeetingEntryHref(nextSpotlightAppt.meetingUrlSnapshot)!}
-                target="_blank"
-                rel="noreferrer"
-                className="w-full sm:w-auto"
-              >
-                <Button size="sm" className="w-full sm:w-auto gap-1.5 text-xs justify-center">
-                  <Video className="h-3.5 w-3.5" />
-                  <span>Abrir Teleconsulta</span>
-                </Button>
-              </a>
-            ) : (
-              <Link href="/admin/agenda" className="w-full sm:w-auto">
-                <Button size="sm" className="w-full sm:w-auto gap-1.5 text-xs justify-center">
-                  <Calendar className="h-3.5 w-3.5" />
-                  <span>Ver na Agenda</span>
-                </Button>
-              </Link>
-            )}
-            <Link href="/admin/prontuarios" className="w-full sm:w-auto">
-              <Button variant="outline" size="sm" className="w-full sm:w-auto gap-1.5 text-xs justify-center">
-                <span>Prontuários</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            </Link>
-          </div>
-        </div>
-      )}
-
-      {/* ================= 2. BENTO KPI ROW (4 CARDS) ================= */}
-      <div ref={kpiGridRef} className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-        {/* Card 1 — Receita deste Mês (Card Hero em Laranja/Tema) */}
-        <div
-          className="relative overflow-hidden rounded-2xl p-3.5 sm:p-5 bg-[var(--button-bg,#CA4C0A)] text-white shadow-md flex min-w-0 flex-col justify-between min-h-[120px] sm:min-h-[146px]"
-          style={{
-            background:
-              "linear-gradient(135deg, var(--button-bg, #CA4C0A) 0%, var(--primary, #EA580C) 100%)",
-          }}
-        >
-          <div
-            className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/15 blur-xl"
-            aria-hidden="true"
-          />
-          <div className="relative z-10 flex items-center justify-between gap-1.5 sm:gap-2">
-            <span className="text-[11px] sm:text-xs font-medium text-white/95 leading-tight">
-              Receita deste Mês
-            </span>
-            <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
-              <DollarSign className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-white" />
-            </div>
-          </div>
-
-          <div className="relative z-10 mt-1.5 sm:mt-2">
-            <div className="font-heading text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight tabular-nums leading-tight [overflow-wrap:anywhere] text-white">
-              {formatBRL(data.revenueMonth.realCents)}
-            </div>
-            <div className="mt-2 sm:mt-2.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold text-white">
-                {revenueDeltaPct >= 0 ? (
-                  <TrendingUp className="h-3 w-3 shrink-0" />
-                ) : (
-                  <TrendingDown className="h-3 w-3 shrink-0" />
-                )}
-                {hasPrevRevenue
-                  ? `${revenueDeltaPct >= 0 ? "+" : ""}${revenueDeltaPct}% vs mês ant.`
-                  : "Receita confirmada"}
-              </span>
-              {data.revenueMonth.simulatedCents > 0 && (
-                <span className="text-[10px] sm:text-[11px] text-white/90 font-medium">
-                  +{formatBRL(data.revenueMonth.simulatedCents)} simulado
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2 — Atendimentos Hoje */}
-        <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C] flex min-w-0 flex-col justify-between min-h-[120px] sm:min-h-[146px] p-3.5 sm:p-5">
-          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-            <span className="text-[11px] sm:text-xs font-medium text-[#525252] dark:text-[#A6A6A6] leading-tight">
-              Atendimentos Hoje
-            </span>
-            <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-xl bg-[var(--primary)]/10 text-[var(--button-outline-fg,var(--primary))] dark:bg-[#242424] dark:text-[#D0D0D0] dark:border dark:border-[#333333] flex items-center justify-center shrink-0">
-              <CalendarCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            </div>
-          </div>
-
-          <div className="mt-1.5 sm:mt-2 grid min-w-0 grid-cols-1 items-end sm:grid-cols-[minmax(0,max-content)_minmax(0,1fr)] sm:gap-3">
-            <div className="font-heading text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight tabular-nums leading-tight [overflow-wrap:anywhere] text-[#171717] dark:text-[#F5F5F5]">
-              {todayCount}
-            </div>
-            <div className="hidden min-w-0 w-full max-w-20 justify-self-end sm:block xl:max-w-24">
-              <MiniSparkline values={sparklines?.appointments7d || [0, todayCount]} height={34} />
-            </div>
-          </div>
-
-          <p className="mt-1.5 sm:mt-2 text-[11px] sm:text-xs text-[#737373] dark:text-[#8C8C8C] flex items-center gap-1.5 leading-tight">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
-            <span className="line-clamp-2">
-              {todayCount === 0
-                ? "Agenda livre para hoje"
-                : `${todaySummary?.online ?? 0} online · ${todaySummary?.presential ?? 0} presencial`}
-            </span>
-          </p>
-        </Card>
-
-        {/* Card 3 — Pacientes Cadastrados */}
-        <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C] flex min-w-0 flex-col justify-between min-h-[120px] sm:min-h-[146px] p-3.5 sm:p-5">
-          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-            <span className="text-[11px] sm:text-xs font-medium text-[#525252] dark:text-[#A6A6A6] leading-tight">
-              Pacientes Cadastrados
-            </span>
-            <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-xl bg-[var(--primary)]/10 text-[var(--button-outline-fg,var(--primary))] dark:bg-[#242424] dark:text-[#D0D0D0] dark:border dark:border-[#333333] flex items-center justify-center shrink-0">
-              <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            </div>
-          </div>
-
-          <div className="mt-1.5 sm:mt-2 grid min-w-0 grid-cols-1 items-end sm:grid-cols-[minmax(0,max-content)_minmax(0,1fr)] sm:gap-3">
-            <div className="font-heading text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight tabular-nums leading-tight [overflow-wrap:anywhere] text-[#171717] dark:text-[#F5F5F5]">
-              {data?.activePatientsCount ?? 0}
-            </div>
-            <div className="hidden min-w-0 w-full max-w-20 justify-self-end sm:block xl:max-w-24">
-              <MiniSparkline
-                values={sparklines?.patients7d || [0, 0]}
-                color="#10B981"
-                height={34}
-              />
-            </div>
-          </div>
-
-          <p className="mt-1.5 sm:mt-2 text-[11px] sm:text-xs text-[#737373] dark:text-[#8C8C8C] leading-tight">
-            {data?.pendingApprovalsCount && data.pendingApprovalsCount > 0 ? (
-              <span className="text-amber-600 dark:text-amber-400 font-medium">
-                {data.pendingApprovalsCount} alteração(ões) pendente(s)
-              </span>
-            ) : (
-              <span>
-                {monthSummary?.patientsLast30
-                  ? `+${monthSummary.patientsLast30} nos últimos 30 dias`
-                  : "Base ativa e atualizada"}
-              </span>
-            )}
-          </p>
-        </Card>
-
-        {/* Card 4 — Recebimentos Pendentes */}
-        <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C] flex min-w-0 flex-col justify-between min-h-[120px] sm:min-h-[146px] p-3.5 sm:p-5">
-          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
-            <span className="text-[11px] sm:text-xs font-medium text-[#525252] dark:text-[#A6A6A6] leading-tight">
-              Recebimentos Pendentes
-            </span>
-            <div className="h-7 w-7 sm:h-8 sm:w-8 rounded-xl bg-amber-500/10 text-amber-600 dark:bg-[#242424] dark:text-amber-400 dark:border dark:border-[#333333] flex items-center justify-center shrink-0">
-              <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            </div>
-          </div>
-
-          <div className="mt-1.5 sm:mt-2 grid min-w-0 grid-cols-1 items-end sm:grid-cols-[minmax(0,max-content)_minmax(0,1fr)] sm:gap-3">
-            <div className="font-heading text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight tabular-nums leading-tight [overflow-wrap:anywhere] text-[#171717] dark:text-[#F5F5F5]">
-              {formatBRL(data?.pendingBalanceCents ?? 0)}
-            </div>
-            <div className="hidden min-w-0 w-full max-w-20 justify-self-end sm:block xl:max-w-24">
-              <MiniSparkline
-                values={sparklines?.pending7d || [0, 0]}
-                color="#F59E0B"
-                height={34}
-              />
-            </div>
-          </div>
-
-          <p className="mt-1.5 sm:mt-2 text-[11px] sm:text-xs text-[#737373] dark:text-[#8C8C8C] leading-tight">
-            {data?.pendingPaymentsCount ?? 0} pagamento(s) a confirmar
-          </p>
-        </Card>
+      <div className="grid auto-rows-fr grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-4">
+        <DashboardMetric
+          label="Receitas"
+          value={formatBRL(revenue.reduce((total, value) => total + value, 0))}
+          description="Receita confirmada"
+          icon={DollarSign}
+          sparkline={revenue}
+          highlight="always"
+        />
+        <DashboardMetric
+          label="Pacientes ativos"
+          value={data.activePatientsCount}
+          description={newPatients === 1 ? "1 novo cadastro na semana" : `${newPatients} novos cadastros na semana`}
+          icon={Users}
+          sparkline={patientRegistrations}
+          sparklineLabel="Novos cadastros de pacientes nos últimos 7 dias"
+          highlight="desktop"
+        />
+        <DashboardMetric
+          label="Atendimentos"
+          value={appointments.reduce((total, value) => total + value, 0)}
+          description={appointments.some((count) => count > 0) ? "Presenciais e online" : "Sem atendimentos no período"}
+          icon={CalendarCheck}
+          sparkline={appointments}
+        />
+        <DashboardMetric
+          label="Cancelamentos"
+          value={cancellations.reduce((total, value) => total + value, 0)}
+          description="Inclui cancelamentos tardios"
+          icon={XCircle}
+          sparkline={cancellations}
+          highlight="always"
+        />
       </div>
 
-      {/* ================= 3. PRINCIPAL BENTO (8 COLS CHART + AGENDA | 4 COLS WIDGETS) ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start lg:items-stretch">
-        {/* Coluna Principal (8 cols — largura original do gráfico e agenda) */}
-        <div data-dashboard-section className="lg:col-span-8 space-y-5">
-          {/* Gráfico Lollipop Interativo "Desempenho & Receita" */}
-          <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C] p-4 sm:p-5 flex flex-col">
-            <div className="space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-heading text-base sm:text-lg font-bold text-[#171717] dark:text-[#F5F5F5]">
-                    Desempenho &amp; Receita
-                  </h2>
-                  <p className="text-xs text-[#737373] dark:text-[#8C8C8C] mt-0.5">
-                    Evolução dos recebimentos confirmados reais frente à média do período
-                  </p>
-                </div>
-
-                {/* Seletor de Período */}
-                <HorizontalSubnav fitMobile aria-label="Período do gráfico de receitas" activeValue={chartWindow} className="self-start">
-                  {[
-                    { id: "14d" as const, label: "14 dias" },
-                    { id: "30d" as const, label: "30 dias" },
-                    { id: "6m" as const, label: "6 meses" },
-                  ].map((opt) => {
-                    const active = chartWindow === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setChartWindow(opt.id)}
-                        aria-pressed={active}
-                        className={`px-2 sm:px-3 py-1.5 rounded-lg text-xs font-heading font-semibold transition-all cursor-pointer whitespace-nowrap text-center ${
-                          active
-                            ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-2xs"
-                            : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] hover:bg-[var(--primary)]/[0.04] dark:bg-transparent dark:text-[#A6A6A6] dark:hover:text-[#F5F5F5] dark:hover:bg-[#242424]"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </HorizontalSubnav>
-              </div>
-
-              {/* Resumo Numérico do Recorte */}
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-baseline gap-x-6 sm:gap-x-8 gap-y-2.5 pt-0.5">
-                <div>
-                  <span className="block text-[11px] text-[#737373] dark:text-[#8C8C8C]">
-                    Total no período
-                  </span>
-                  <span className="font-heading text-xl sm:text-2xl xl:text-3xl font-bold tracking-tight tabular-nums whitespace-nowrap text-[#171717] dark:text-[#F5F5F5]">
-                    {formatBRL(windowTotalCents)}
-                  </span>
-                </div>
-                <div>
-                  <span className="block text-[11px] text-[#737373] dark:text-[#8C8C8C]">
-                    Média por ponto ativo
-                  </span>
-                  <span className="font-heading text-sm font-bold tabular-nums whitespace-nowrap text-[#171717] dark:text-[#F5F5F5]">
-                    {formatBRL(avgBucketCents)}
-                  </span>
-                </div>
-                <div>
-                  <span className="block text-[11px] text-[#737373] dark:text-[#8C8C8C]">
-                    Melhor {chartWindow === "6m" ? "mês" : "dia"}
-                  </span>
-                  <span className="font-heading text-sm font-bold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
-                    {bestBucket.valueCents > 0
-                      ? `${formatBRL(bestBucket.valueCents)} · ${bestBucket.label}`
-                      : "—"}
-                  </span>
-                </div>
-                <div>
-                  <span className="block text-[11px] text-[#737373] dark:text-[#8C8C8C]">
-                    Sessões no período
-                  </span>
-                  <span className="font-heading text-sm font-bold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
-                    {windowSessionsTotal}
-                  </span>
-                </div>
-              </div>
-
-              {/* Filtros de Série */}
-              <div className="flex flex-wrap items-center gap-2">
-                {[
-                  { id: "all" as const, label: "Todos", dot: "var(--primary, #EA580C)" },
-                  { id: "presential" as const, label: "Presencial", dot: "#10B981" },
-                  { id: "online" as const, label: "Teleconsulta", dot: "#3B82F6" },
-                  { id: "package" as const, label: "Pacotes", dot: "#F59E0B" },
-                ].map((s) => {
-                  const active = seriesFilter === s.id;
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setSeriesFilter(s.id)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-all cursor-pointer ${
-                        active
-                          ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] border-transparent font-semibold shadow-2xs"
-                          : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border-[var(--primary)]/25 hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:bg-[#141414] dark:text-[#CCCCCC] dark:border-[#2C2C2C] dark:hover:bg-[#242424]"
-                      }`}
-                    >
-                      <span
-                        className="h-2 w-2 rounded-full shrink-0"
-                        style={{ backgroundColor: active ? "#FFFFFF" : s.dot }}
-                      />
-                      <span>{s.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="pt-3">
-              <LollipopPerformanceChart
-                data={chartData}
-                height={240}
-                targetLabel="Média"
-                secondarySeriesLabel={seriesFilter === "all" ? "Simulado" : undefined}
-                emptyMessage="Nenhuma receita real confirmada neste recorte temporal."
-              />
-            </div>
-          </Card>
-
-          {/* Agenda de Hoje */}
-          <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C]">
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-6 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle className="text-lg">Agenda de Hoje</CardTitle>
-                  <Badge variant="default" size="sm">
-                    {todayCount} {todayCount === 1 ? "sessão" : "sessões"}
-                  </Badge>
-                </div>
-                <CardDescription className="mt-1">
-                  {formatDate(new Date(), data.timezone)} — Consultas marcadas para o dia
-                </CardDescription>
-              </div>
-
-              <Link href="/admin/agenda" className="w-full sm:w-auto">
-                <Button variant="outline" size="sm" className="w-full sm:w-auto justify-center text-xs gap-1.5">
-                  <span>Ver Calendário Completo</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-current" />
-                </Button>
-              </Link>
-            </CardHeader>
-
-            <CardContent className="p-4 sm:p-6">
-              {data?.todayAppointments && data.todayAppointments.length > 0 ? (
-                <div className="divide-y divide-[#E5E5E5] dark:divide-[#2C2C2C]">
-                  {data.todayAppointments.map((appt) => {
-                    const isConfirmed = appt.status === "CONFIRMED";
-                    const isCompleted = appt.status === "COMPLETED";
-
-                    return (
-                      <div
-                        key={appt.id}
-                        className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F8F8F8] dark:hover:bg-[#242424]/50 p-2 rounded-xl transition-colors"
-                      >
-                        <div className="flex items-start gap-3 min-w-0">
-                          <div className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[var(--primary)]/10 text-[var(--button-outline-fg,var(--primary))] dark:bg-[#242424] dark:text-[#FFFFFF] font-mono text-xs sm:text-sm font-bold text-center shrink-0 border border-[var(--primary)]/20 dark:border-[#333333] tabular-nums">
-                            {formatTime(appt.startAt, data.timezone)}
-                          </div>
-                          <div className="min-w-0">
-                            <h4 className="font-heading font-semibold text-sm text-[#171717] dark:text-[#F5F5F5] truncate">
-                              {appt.patient.fullName}
-                            </h4>
-                            <p className="text-xs text-[#525252] dark:text-[#A6A6A6] mt-0.5 break-words">
-                              {appt.service.name} • {appt.service.durationMinutes} min •{" "}
-                              <span className="font-medium text-[#171717] dark:text-[#F5F5F5]">
-                                {appt.modality === "ONLINE" ? "Teleconsulta" : "Presencial"}
-                              </span>
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto sm:self-center shrink-0">
-                          <Badge
-                            variant={
-                              isConfirmed
-                                ? "success"
-                                : isCompleted
-                                ? "default"
-                                : "warning"
-                            }
-                          >
-                            {formatAppointmentStatus(appt.status)}
-                          </Badge>
-
-                          {appt.modality !== "PRESENTIAL" &&
-                            resolveMeetingEntryHref(appt.meetingUrlSnapshot) && (
-                              <Link
-                                href={resolveMeetingEntryHref(appt.meetingUrlSnapshot)!}
-                                target="_blank"
-                              >
-                                <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs">
-                                  <Video className="h-3.5 w-3.5 text-current" />
-                                  <span>Entrar na Sessão</span>
-                                </Button>
-                              </Link>
-                            )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <EmptyState
-                  icon={<CalendarCheck className="h-6 w-6 text-[var(--primary)]" />}
-                  title="Nenhum atendimento agendado para hoje"
-                  description="Aproveite para revisar prontuários, cadastros ou planejar seus horários na agenda."
-                  action={{
-                    label: "Abrir Calendário",
-                    href: "/admin/agenda",
-                    icon: <Calendar className="h-4 w-4" />,
-                  }}
-                  className="py-8"
-                />
-              )}
-            </CardContent>
-          </Card>
-
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           {/* Próximas Consultas */}
-          <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C]">
-            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-4 sm:p-6 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
+          <Card data-dashboard-section="left" className="flex min-w-0 flex-col bg-white transition-none dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C] lg:col-span-2">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3 sm:px-5 sm:py-3 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
               <div>
-                <CardTitle className="text-base sm:text-lg">Próximos Atendimentos</CardTitle>
-                <CardDescription className="mt-0.5">
-                  Próximas sessões confirmadas na semana
-                </CardDescription>
+                <CardTitle className="text-center sm:text-left">Próximos Atendimentos</CardTitle>
               </div>
               <Link href="/admin/agenda" className="w-full sm:w-auto">
                 <Button variant="ghost" size="sm" className="w-full sm:w-auto justify-center text-xs gap-1">
@@ -818,15 +295,17 @@ export default function AdminDashboardPage() {
                 </Button>
               </Link>
             </CardHeader>
-            <CardContent className="p-4 sm:p-6">
+            <CardContent className="flex flex-1 flex-col justify-center px-4 py-3 sm:px-5">
               {data?.nextAppointments && data.nextAppointments.length > 0 ? (
                 <div className="divide-y divide-[#E5E5E5] dark:divide-[#2C2C2C]">
-                  {data.nextAppointments.map((appt) => (
-                    <div
+                  {data.nextAppointments.map((appt, index) => (
+                    <Link
                       key={appt.id}
-                      className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-4 text-sm hover:bg-[#F8F8F8] dark:hover:bg-[#242424]/50 p-2 rounded-xl transition-colors"
+                      href={`/admin/pacientes/${appt.patientId}`}
+                      className="flex items-center justify-between gap-2 rounded-xl px-2 py-2.5 text-sm transition-colors hover:bg-[#F8F8F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] dark:hover:bg-[#242424]/50 sm:gap-4"
                     >
                       <div className="min-w-0">
+                        {index === 0 && <span className="block text-[11px] font-semibold text-[var(--primary-text,var(--primary))] dark:text-[#C0C0C0]">Próximo atendimento</span>}
                         <span className="font-heading font-semibold text-[#171717] dark:text-[#F5F5F5] block truncate">
                           {appt.patient.fullName}
                         </span>
@@ -840,69 +319,33 @@ export default function AdminDashboardPage() {
                           {formatTime(appt.startAt, data.timezone)}
                         </span>
                         <span className="text-[11px] text-[#737373] dark:text-[#8C8C8C]">
-                          {appt.modality === "ONLINE" ? "Teleconsulta" : "Presencial"}
+                          {formatAppointmentStatus(appt.status)}
                         </span>
                       </div>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-[#737373] dark:text-[#8C8C8C] py-6 text-center">
+                <p className="text-xs text-[#737373] dark:text-[#8C8C8C] py-4 text-center">
                   Nenhum atendimento futuro cadastrado para os próximos dias.
                 </p>
               )}
             </CardContent>
           </Card>
-        </div>
-
-        {/* Coluna Lateral Operacional (4 cols) */}
-        <div data-dashboard-section className="lg:col-span-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4 sm:gap-5 items-start">
-          {/* Ações Rápidas */}
-          <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C]">
-            <CardHeader className="pb-3 p-5 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
-              <CardTitle className="text-base">Ações Rápidas</CardTitle>
-              <CardDescription>Atalhos operacionais diários</CardDescription>
-            </CardHeader>
-            <CardContent className="p-5 space-y-2.5">
-              <Link href="/admin/agenda" className="block">
-                <Button variant="outline" className="w-full justify-start gap-2.5 text-xs rounded-xl h-10">
-                  <Calendar className="h-4 w-4 text-current" />
-                  <span>Gerenciar Grade &amp; Agenda</span>
-                </Button>
-              </Link>
-              <Link href="/admin/pacientes" className="block">
-                <Button variant="outline" className="w-full justify-start gap-2.5 text-xs rounded-xl h-10">
-                  <Users className="h-4 w-4 text-current" />
-                  <span>Cadastrar Novo Paciente</span>
-                </Button>
-              </Link>
-              <Link href="/admin/financeiro" className="block">
-                <Button variant="outline" className="w-full justify-start gap-2.5 text-xs rounded-xl h-10">
-                  <DollarSign className="h-4 w-4 text-current" />
-                  <span>Confirmar Recebimentos</span>
-                </Button>
-              </Link>
-              <Link href="/" target="_blank" className="block" title="Visualizar Site público em nova aba">
-                <Button variant="outline" className="w-full justify-start gap-2.5 text-xs rounded-xl h-10">
-                  <Globe className="h-4 w-4 text-current" />
-                  <span>Visualizar Site</span>
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
 
           {/* Envios de Mensagens */}
           <Card
-            className={`bg-white dark:bg-[#1A1A1A] ${
+            data-dashboard-section="left"
+            className={`min-w-0 bg-white transition-none dark:bg-[#1A1A1A] ${
               data?.messageDeliveryStats?.hasFailures
                 ? "border-amber-500/40 dark:border-amber-500/30"
                 : "border-[#E5E5E5] dark:border-[#2C2C2C]"
             }`}
           >
-            <CardHeader className="pb-3 p-5 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
-              <div className="flex items-center justify-between">
+            <CardHeader className="px-4 py-3 sm:px-5 sm:py-3 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <CardTitle className="text-base flex items-center gap-2">
+                  <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                     <span>Envios de Mensagens</span>
                     {data?.messageDeliveryStats?.hasFailures && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
@@ -918,7 +361,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="p-5 space-y-3">
+            <CardContent className="space-y-3 px-4 py-3 sm:px-5">
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="p-2.5 rounded-xl bg-[#F8F8F8] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C]">
                   <span className="text-[#737373] dark:text-[#8C8C8C] block text-[11px]">
@@ -984,17 +427,16 @@ export default function AdminDashboardPage() {
           </Card>
 
           {/* Armazenamento Local */}
-          <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C]">
-            <CardHeader className="pb-3 p-5 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
-              <div className="flex items-center justify-between">
+          <Card data-dashboard-section="left" className="flex min-w-0 flex-col bg-white transition-none dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C]">
+            <CardHeader className="px-4 py-3 sm:px-5 sm:py-3 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
+              <div className="flex items-center justify-between gap-2">
                 <CardTitle className="text-base">Armazenamento Local</CardTitle>
-                <div className="h-8 w-8 rounded-xl bg-[var(--primary)]/10 text-[var(--button-outline-fg,var(--primary))] dark:bg-[#242424] dark:text-[#D0D0D0] dark:border dark:border-[#333333] flex items-center justify-center">
+                <div className="h-8 w-8 shrink-0 rounded-xl bg-[var(--primary)]/10 text-[var(--button-outline-fg,var(--primary))] dark:bg-[#242424] dark:text-[#D0D0D0] dark:border dark:border-[#333333] flex items-center justify-center">
                   <HardDrive className="h-4 w-4" />
                 </div>
               </div>
-              <CardDescription>Documentos e prontuários protegidos</CardDescription>
             </CardHeader>
-            <CardContent className="p-5 space-y-3">
+            <CardContent className="flex flex-1 flex-col gap-3 px-4 py-3 sm:px-5">
               <div className="flex justify-between text-xs sm:text-sm">
                 <span className="text-[#737373] dark:text-[#A6A6A6]">Total de Arquivos:</span>
                 <span className="font-heading font-semibold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
@@ -1007,49 +449,54 @@ export default function AdminDashboardPage() {
                   {((data?.storage?.totalBytes ?? 0) / (1024 * 1024)).toFixed(2)} MB
                 </span>
               </div>
-              <p className="text-[11px] text-[#737373] dark:text-[#8C8C8C] pt-2.5 border-t border-[#E5E5E5] dark:border-[#2C2C2C] leading-relaxed">
-                Sem cotas artificiais limitantes. Armazenamento persistente no servidor local.
-              </p>
-            </CardContent>
-          </Card>
-
-          {/* Últimas Atividades */}
-          <Card className="bg-white dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C]">
-            <CardHeader className="pb-3 p-5 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base">Últimas Atividades</CardTitle>
-                <div className="h-8 w-8 rounded-xl bg-[var(--primary)]/10 text-[var(--button-outline-fg,var(--primary))] dark:bg-[#242424] dark:text-[#D0D0D0] dark:border dark:border-[#333333] flex items-center justify-center">
-                  <Activity className="h-4 w-4" />
-                </div>
+              <div className="mt-auto border-t border-[#E5E5E5] pt-3 dark:border-[#2C2C2C]">
+                <Link
+                  href="/admin/arquivos"
+                  className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[var(--primary)]/25 px-3 text-xs font-semibold text-[var(--primary-text,var(--primary))] hover:bg-[var(--primary)]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] dark:border-[#333333] dark:text-[#F5F5F5] dark:hover:bg-white/5"
+                >
+                  Ir para Backup
+                  <ArrowRight className="size-3.5" aria-hidden="true" />
+                </Link>
               </div>
-              <CardDescription>Registro auditado de eventos</CardDescription>
-            </CardHeader>
-            <CardContent className="p-5">
-              {data?.recentActivity && data.recentActivity.length > 0 ? (
-                <div className="space-y-3 text-xs">
-                  {data.recentActivity.map((act) => (
-                    <div key={act.id} className="flex items-start gap-2.5">
-                      <div className="h-2 w-2 rounded-full bg-[var(--primary)] mt-1.5 shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-[#171717] dark:text-[#F5F5F5] truncate">
-                          {formatActivityAction(act.action)}
-                        </p>
-                        <p className="text-[#737373] dark:text-[#8C8C8C] text-[10px]">
-                          {formatDate(act.createdAt, data.timezone)} às{" "}
-                          {formatTime(act.createdAt, data.timezone)}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-xs text-[#737373] dark:text-[#8C8C8C] py-4 text-center">
-                  Nenhuma atividade registrada recentemente.
-                </p>
-              )}
             </CardContent>
           </Card>
         </div>
+
+        {/* Últimas Atividades */}
+        <Card data-dashboard-section="right" className="min-w-0 bg-white transition-none dark:bg-[#1A1A1A] border-[#E5E5E5] dark:border-[#2C2C2C] lg:self-stretch">
+          <CardHeader className="px-4 py-3 sm:px-5 sm:py-3 border-b border-[#E5E5E5] dark:border-[#2C2C2C]">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">Últimas Atividades</CardTitle>
+              <div className="h-8 w-8 rounded-xl bg-[var(--primary)]/10 text-[var(--button-outline-fg,var(--primary))] dark:bg-[#242424] dark:text-[#D0D0D0] dark:border dark:border-[#333333] flex items-center justify-center">
+                <Activity className="h-4 w-4" />
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="px-4 py-3 sm:px-5">
+            {data?.recentActivity && data.recentActivity.length > 0 ? (
+              <div className="space-y-3 text-xs">
+                {data.recentActivity.map((act) => (
+                  <div key={act.id} className="flex items-start gap-2.5">
+                    <div className="h-2 w-2 rounded-full bg-[var(--primary)] mt-1.5 shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-[#171717] dark:text-[#F5F5F5] truncate">
+                        {formatActivityAction(act.action)}
+                      </p>
+                      <p className="text-[#737373] dark:text-[#8C8C8C] text-[10px]">
+                        {formatDate(act.createdAt, data.timezone)} às{" "}
+                        {formatTime(act.createdAt, data.timezone)}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[#737373] dark:text-[#8C8C8C] py-4 text-center">
+                Nenhuma atividade registrada recentemente.
+              </p>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

@@ -3,15 +3,18 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-test("Rebranding: Menu Admin possui Chamada PSI, Versão 1.0, logo e botão de suporte", () => {
+test("Menu Admin exibe o perfil do profissional e cabeçalho identifica a seção", () => {
   const adminLayout = readFileSync(
     resolve(process.cwd(), "src/app/admin/layout.tsx"),
     "utf-8"
   );
 
-  assert.ok(adminLayout.includes("Chamada PSI"), "Menu admin deve exibir 'Chamada PSI'");
-  assert.ok(adminLayout.includes("Versão 1.0"), "Menu admin deve exibir 'Versão 1.0'");
-  assert.ok(adminLayout.includes("KagendaLogo"), "Menu admin deve utilizar o componente de logo oficial");
+  assert.equal((adminLayout.match(/<AdminProfileIdentity profile=\{adminMeta\.profile\}/g) || []).length, 1);
+  assert.ok(adminLayout.includes("Seja bem-vindo(a)"));
+  assert.ok(adminLayout.includes("<AdminSectionHeading section={headerSection}"));
+  assert.ok(adminLayout.includes('aria-label="Voltar à seção anterior"'));
+  assert.ok(adminLayout.includes("src={avatarUrl}"), "Perfil deve exibir a foto cadastrada");
+  assert.ok(adminLayout.includes("<User aria-hidden"), "Perfil deve usar o ícone de usuário como alternativa");
   assert.ok(adminLayout.includes("5598991054292"), "Menu admin deve conter o número de WhatsApp 5598991054292");
   assert.ok(
     adminLayout.includes("Ol%C3%A1%2C%20vim%20do%20Chamada%20PSI%2C%20preciso%20de%20suporte"),

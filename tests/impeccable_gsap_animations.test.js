@@ -79,11 +79,14 @@ test("4. MiniSite: Preservação estrita dos players de mídia (Frames ZIP, Víd
   assert.ok(homeSrc.includes("<MiniSiteMotionController legacyHeroEntrance={!useMarianaHero} />"), "MiniSite deve manter a entrada original quando usa o player");
 });
 
-test("5. Painel Interno (Admin e Paciente): Micro-interações sutis (120-240ms) sem lentidão", () => {
+test("5. Painel Interno: Entrada dos cartões e transições entre abas", () => {
   // Admin Dashboard
   const adminDashPath = path.join(__dirname, "../src/app/admin/page.tsx");
   const adminDashSrc = fs.readFileSync(adminDashPath, "utf8");
-  assert.ok(adminDashSrc.includes("animatePageEnter") && adminDashSrc.includes("animateKpiEntrance"), "Admin Dashboard deve utilizar micro-animações de entrada");
+  assert.ok(adminDashSrc.includes("gsap.fromTo") && adminDashSrc.includes("stagger:"), "Painel Geral deve animar os blocos em sequência");
+  assert.match(adminDashSrc, /if \([^\n]*isReducedMotion\(\)\) return;/);
+  assert.match(adminDashSrc, /data-dashboard-section="left"/);
+  assert.match(adminDashSrc, /data-dashboard-section="right"/);
 
   // Patient Dashboard
   const patientDashPath = path.join(__dirname, "../src/app/paciente/page.tsx");

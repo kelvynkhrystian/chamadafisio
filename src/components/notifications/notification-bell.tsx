@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, Check, CheckCheck, ExternalLink, Clock } from "pulsoicon-react";
-import { formatDate, formatTime } from "@/lib/utils";
+import { cn, formatDate, formatTime } from "@/lib/utils";
 
 export interface NotificationItem {
   id: string;
@@ -19,7 +19,7 @@ export interface NotificationItem {
   createdAt: string;
 }
 
-export function NotificationBell({ role }: { role: "ADMIN" | "PATIENT" }) {
+export function NotificationBell({ role, mobileHeader = false }: { role: "ADMIN" | "PATIENT"; mobileHeader?: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -102,14 +102,17 @@ export function NotificationBell({ role }: { role: "ADMIN" | "PATIENT" }) {
   const historyUrl = role === "ADMIN" ? "/admin/notificacoes" : "/paciente/notificacoes";
 
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className={cn("relative", mobileHeader && "max-sm:static")} ref={dropdownRef}>
       <button
         type="button"
         onClick={() => {
           setIsOpen(!isOpen);
           if (!isOpen) fetchNotifications();
         }}
-        className="relative p-2 rounded-xl bg-white border border-[#E5E5E5] text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1E1E1E] dark:border-[#2C2C2C] dark:text-[#C0C0C0] dark:hover:bg-[#262626] dark:hover:text-[#F5F5F5] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--primary)] min-h-[40px] min-w-[40px] flex items-center justify-center"
+        className={cn(
+          "relative p-2 rounded-xl bg-white border border-[#E5E5E5] text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1E1E1E] dark:border-[#2C2C2C] dark:text-[#C0C0C0] dark:hover:bg-[#262626] dark:hover:text-[#F5F5F5] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--primary)] min-h-[40px] min-w-[40px] flex items-center justify-center",
+          mobileHeader && "size-10 rounded-full max-lg:size-9 max-lg:min-h-9 max-lg:min-w-9 max-lg:rounded-xl"
+        )}
         title="Notificações"
         aria-label="Abrir notificações"
       >
@@ -122,7 +125,10 @@ export function NotificationBell({ role }: { role: "ADMIN" | "PATIENT" }) {
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white dark:bg-[#202020] shadow-xl border border-[#E5E5E5] dark:border-[#393939] z-50 overflow-hidden text-xs">
+        <div className={cn(
+          "absolute right-0 mt-2 w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white dark:bg-[#202020] shadow-xl border border-[#E5E5E5] dark:border-[#393939] z-50 overflow-hidden text-xs",
+          mobileHeader && "max-sm:right-3 max-sm:top-full"
+        )}>
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-[#E5E5E5] dark:border-[#393939] bg-[#F8F8F8] dark:bg-[#1B1B1B]">
             <div className="flex items-center gap-2">

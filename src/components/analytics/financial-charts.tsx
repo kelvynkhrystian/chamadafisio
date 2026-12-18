@@ -30,7 +30,7 @@ export interface PaymentStatusMetric {
   count: number;
 }
 
-export type SeriesFilterMode = "ALL" | "REAL" | "SIMULATED" | "PENDING";
+type SeriesFilterMode = "ALL" | "REAL" | "PENDING";
 
 export function MiniSparkline({
   values,
@@ -236,36 +236,30 @@ export function RadialGoalGauge({
 export function StemPerformanceChart({
   title,
   subtitle,
-  series,
+  points,
+  groupByMonth,
   showAppointmentsCount = true,
   className,
 }: {
   title: string;
   subtitle: string;
-  series: {
-    d14: RevenueSeriesPoint[];
-    d30: RevenueSeriesPoint[];
-    m6: RevenueSeriesPoint[];
-  };
+  points: RevenueSeriesPoint[];
+  groupByMonth: boolean;
   showAppointmentsCount?: boolean;
   className?: string;
 }) {
-  const [range, setRange] = useState<"d14" | "d30" | "m6">("d14");
   const [filterMode, setFilterMode] = useState<SeriesFilterMode>("ALL");
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const stemGradId = useId().replace(/:/g, "");
 
-  const activePoints = useMemo(() => series[range] || [], [series, range]);
-
   const getValueForMode = (pt: RevenueSeriesPoint, mode: SeriesFilterMode) => {
     if (mode === "REAL") return pt.realCents;
-    if (mode === "SIMULATED") return pt.simulatedCents;
     if (mode === "PENDING") return pt.pendingCents;
-    return pt.realCents + pt.simulatedCents + pt.pendingCents;
+    return pt.realCents + pt.pendingCents;
   };
 
   const stats = useMemo(() => {
-    const vals = activePoints.map((pt) => getValueForMode(pt, filterMode));
+    const vals = points.map((pt) => getValueForMode(pt, filterMode));
     const totalCents = vals.reduce((acc, v) => acc + v, 0);
     const activeNonZero = vals.filter((v) => v > 0);
     const avgCents =
@@ -274,7 +268,7 @@ export function StemPerformanceChart({
         : 0;
     let bestVal = 0;
     let bestLabel = "—";
-    activePoints.forEach((pt) => {
+    points.forEach((pt) => {
       const v = getValueForMode(pt, filterMode);
       if (v > bestVal) {
         bestVal = v;
@@ -290,7 +284,7 @@ export function StemPerformanceChart({
       maxChartVal,
       hasData: vals.some((v) => v > 0),
     };
-  }, [activePoints, filterMode]);
+  }, [points, filterMode]);
 
   const svgWidth = 760;
   const svgHeight = 236;
@@ -317,14 +311,12 @@ export function StemPerformanceChart({
       : null;
 
   const hoveredPoint =
-    hoveredIndex !== null && hoveredIndex >= 0 && hoveredIndex < activePoints.length
-      ? activePoints[hoveredIndex]
+    hoveredIndex !== null && hoveredIndex >= 0 && hoveredIndex < points.length
+      ? points[hoveredIndex]
       : null;
 
   const activeColor =
-    filterMode === "SIMULATED"
-      ? "#F59E0B"
-      : filterMode === "PENDING"
+    filterMode === "PENDING"
       ? "#A6A6A6"
       : filterMode === "REAL"
       ? "#10B981"
@@ -344,47 +336,12 @@ export function StemPerformanceChart({
         className
       )}
     >
-      {/* Header row: Title + Timeframe switcher */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
           <h3 className="font-heading text-base sm:text-lg font-semibold text-[#171717] dark:text-[#F5F5F5] tracking-tight">
             {title}
           </h3>
           <p className="text-xs text-[#737373] dark:text-[#8C8C8C] mt-0.5">{subtitle}</p>
-        </div>
-
-        <div
-          className="grid grid-cols-3 sm:inline-flex items-center p-1 rounded-xl bg-[#F4F4F5] dark:bg-[#141414] border border-[#E5E5E5] dark:border-[#2C2C2C] gap-1 w-full sm:w-auto sm:self-start"
-          role="group"
-          aria-label="Período do gráfico"
-        >
-          {(
-            [
-              { key: "d14", label: "14 dias" },
-              { key: "d30", label: "30 dias" },
-              { key: "m6", label: "6 meses" },
-            ] as const
-          ).map((item) => {
-            const active = range === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => {
-                  setRange(item.key);
-                  setHoveredIndex(null);
-                }}
-                className={cn(
-                  "px-2 sm:px-3 py-1.5 sm:py-1 rounded-lg text-xs font-heading font-semibold transition-all cursor-pointer text-center whitespace-nowrap",
-                  active
-                    ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-2xs"
-                    : "bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] hover:bg-[var(--primary)]/[0.04] dark:bg-transparent dark:text-[#A6A6A6] dark:hover:text-[#F5F5F5] dark:hover:bg-[#242424]"
-                )}
-              >
-                {item.label}
-              </button>
-            );
-          })}
         </div>
       </div>
 
@@ -401,7 +358,7 @@ export function StemPerformanceChart({
 
         <div className="sm:border-l sm:border-[#E5E5E5] sm:dark:border-[#2C2C2C] sm:pl-5 min-w-0">
           <span className="text-[11px] font-medium text-[#737373] dark:text-[#8C8C8C] block">
-            {range === "m6" ? "Média por mês ativo" : "Média por dia ativo"}
+            {groupByMonth ? "Média por mês ativo" : "Média por dia ativo"}
           </span>
           <span className="font-heading text-sm sm:text-base font-bold tabular-nums text-[#171717] dark:text-[#F5F5F5] block truncate">
             {formatBRL(stats.avgCents)}
@@ -410,7 +367,7 @@ export function StemPerformanceChart({
 
         <div className="sm:border-l sm:border-[#E5E5E5] sm:dark:border-[#2C2C2C] sm:pl-5 min-w-0">
           <span className="text-[11px] font-medium text-[#737373] dark:text-[#8C8C8C] block">
-            {range === "m6" ? "Melhor mês" : "Melhor dia"}
+            {groupByMonth ? "Melhor mês" : "Melhor dia"}
           </span>
           <span className="font-heading text-sm sm:text-base font-bold tabular-nums text-[#171717] dark:text-[#F5F5F5] block truncate">
             {stats.bestVal > 0 ? `${formatBRL(stats.bestVal)} (${stats.bestLabel})` : "—"}
@@ -418,14 +375,13 @@ export function StemPerformanceChart({
         </div>
       </div>
 
-      {/* Series filter pills — Branco com letra laranja quando inativo; Preenchido laranja com letra branca quando ativo */}
+      {/* Seleção da série financeira */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar série">
           {(
             [
               { key: "ALL", label: "Todos", dot: "bg-[var(--primary)]" },
               { key: "REAL", label: "Confirmado Real", dot: "bg-emerald-500" },
-              { key: "SIMULATED", label: "Simulado", dot: "bg-amber-500" },
               { key: "PENDING", label: "Pendente", dot: "bg-[#A6A6A6]" },
             ] as const
           ).map((pill) => {
@@ -434,6 +390,7 @@ export function StemPerformanceChart({
               <button
                 key={pill.key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setFilterMode(pill.key)}
                 className={cn(
                   "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-all cursor-pointer",
@@ -477,7 +434,7 @@ export function StemPerformanceChart({
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
           className="w-full h-44 sm:h-60 overflow-visible select-none"
           role="img"
-          aria-label={`Gráfico de desempenho financeiro por ${range === "m6" ? "mês" : "dia"}`}
+          aria-label={`Gráfico de desempenho financeiro por ${groupByMonth ? "mês" : "dia"}`}
           onMouseLeave={() => setHoveredIndex(null)}
         >
           <defs>
@@ -551,8 +508,8 @@ export function StemPerformanceChart({
           )}
 
           {/* Stems + Dots */}
-          {activePoints.map((pt, idx) => {
-            const count = activePoints.length || 1;
+          {points.map((pt, idx) => {
+            const count = points.length || 1;
             const slotW = plotWidth / count;
             const cx = padLeft + slotW * idx + slotW / 2;
             const val = getValueForMode(pt, filterMode);
@@ -631,7 +588,7 @@ export function StemPerformanceChart({
                       stroke={activeColor}
                       strokeWidth="2"
                     />
-                    {/* Secondary Real marker when viewing ALL and simulated/pending coexist */}
+                    {/* Valor confirmado dentro do total exibido */}
                     {filterMode === "ALL" && pt.realCents > 0 && pt.realCents < val && (
                       <circle
                         cx={cx}

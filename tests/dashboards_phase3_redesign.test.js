@@ -15,23 +15,20 @@ test("Phase 3 Dashboards — 1. Admin Dashboard: KPIs, Agenda e Integração de 
   );
 
   // Cards de KPI
-  assert.ok(content.includes("Atendimentos Hoje"), "Deve conter KPI de Atendimentos Hoje");
-  assert.ok(content.includes("Pacientes Cadastrados"), "Deve conter KPI de Pacientes Cadastrados");
-  assert.ok(content.includes("Receita deste Mês"), "Deve conter KPI de Receita do Mês");
-  assert.ok(content.includes("Recebimentos Pendentes"), "Deve conter KPI de Recebimentos Pendentes");
+  assert.ok(content.includes('label="Atendimentos"'));
+  assert.ok(content.includes('label="Pacientes ativos"'));
+  assert.ok(content.includes('label="Receitas"'));
+  assert.ok(content.includes('label="Cancelamentos"'));
+  assert.ok(content.indexOf("<OverviewPeriodFilter") < content.indexOf("<DashboardMetric"));
 
   // Agenda de Hoje e Próximos Atendimentos
-  assert.ok(content.includes("Agenda de Hoje"), "Deve exibir a lista de consultas do dia");
+  assert.ok(!content.includes("Agenda de Hoje"));
   assert.ok(content.includes("Próximos Atendimentos"), "Deve exibir próximos atendimentos agendados");
 
-  // EmptyState para dias sem atendimento
-  assert.ok(
-    content.includes("EmptyState"),
-    "Deve utilizar o componente compartilhado EmptyState para estados vazios"
-  );
+  assert.ok(content.includes("Nenhum atendimento futuro cadastrado"));
 
   // Widgets operacionais
-  assert.ok(content.includes("Ações Rápidas"), "Deve conter painel de ações rápidas");
+  assert.ok(!content.includes("Ações Rápidas"));
   assert.ok(content.includes("Armazenamento Local"), "Deve conter widget de armazenamento auditado");
   assert.ok(content.includes("Últimas Atividades"), "Deve conter registro de atividades auditadas");
 });

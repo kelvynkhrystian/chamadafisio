@@ -1,17 +1,20 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { LayoutGroup, MotionConfig, motion } from "motion/react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { cn, formatBRL } from "@/lib/utils";
 import { resolveAdminContainerClass } from "@/lib/layout-containers";
 import { usePortalMobileMenu } from "@/components/ui/use-portal-mobile-menu";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
-import { KagendaLogo } from "@/components/ui/kagenda-logo";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
+import { ADMIN_SERVICES_PATH, getServiceTab, SERVICE_TABS, serviceTabHref, type ServiceTab } from "@/lib/admin-service-tabs";
+import { MARIANA_PORTRAIT } from "@/lib/mariana-brand";
+import { resolveSafeTz } from "@/lib/analytics-series";
 import {
   LayoutDashboard,
   Calendar,
@@ -27,6 +30,7 @@ import {
   X,
   Stethoscope,
   ChevronRight,
+  ArrowLeft,
   BellRing,
   Share2,
   FileText,
@@ -34,6 +38,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  User,
 } from "pulsoicon-react";
 
 interface NavGroup {
@@ -59,7 +64,7 @@ const navGroups: NavGroup[] = [
   {
     groupLabel: "Gestão & Receita",
     items: [
-      { href: "/admin/servicos", label: "Serviços", icon: Briefcase },
+      { href: ADMIN_SERVICES_PATH, label: SERVICE_TABS.services, icon: Briefcase },
       { href: "/admin/financeiro", label: "Financeiro", icon: DollarSign },
     ],
   },
@@ -164,29 +169,213 @@ function normalizeSearchText(str: string): string {
     .trim();
 }
 
-function getAdminBreadcrumbLabel(pathname: string): string {
-  if (pathname.startsWith("/admin/notificacoes")) return "Notificações";
-  if (pathname.startsWith("/admin/lembretes/envios")) return "Envios em massa";
-  if (pathname.startsWith("/admin/lembretes/registros")) return "Registros de Lembretes";
-  if (pathname.startsWith("/admin/pacientes/")) return "Detalhes do Paciente";
-  if (pathname.startsWith("/admin/formularios")) return "Formulários";
-  if (pathname.startsWith("/admin/prontuarios")) return "Prontuários";
+type AdminSection = {
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  backHref?: string;
+};
 
-  const direct = allNavItems.find((n) => n.href === pathname);
-  if (direct) return direct.label;
+function getAdminSection(pathname: string): AdminSection {
+  const section = allNavItems.find(({ href }) => pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`)));
+  if (pathname === "/admin/notificacoes") return { label: "Notificações", icon: BellRing };
+  if (pathname === "/admin/prontuarios") return { label: "Prontuários", icon: Stethoscope };
+  if (pathname === "/admin/pacotes") return { label: "Pacotes", icon: Boxes, backHref: ADMIN_SERVICES_PATH };
+  if (!section || section.href === pathname) return section ?? allNavItems[0];
 
-  const parent = allNavItems
-    .filter((n) => n.href !== "/admin")
-    .find((n) => pathname.startsWith(n.href));
-  if (parent) return parent.label;
-
-  return "Painel Geral";
+  const internalLabels: Record<string, string> = {
+    "/admin/pacientes/novo": "Novo Paciente",
+    "/admin/formularios/novo": "Novo Formulário",
+    "/admin/formularios/importar": "Importar Formulário",
+    "/admin/lembretes/envios": "Envios em massa",
+    "/admin/lembretes/registros": "Registros de Lembretes",
+  };
+  const parts = pathname.split("/");
+  let label = internalLabels[pathname] ?? section.label;
+  let backHref = section.href;
+  if (section.href === "/admin/pacientes" && !internalLabels[pathname]) {
+    label = parts[4] === "editar" ? "Editar Paciente" : "Detalhes do Paciente";
+    if (parts[4] === "editar") backHref = pathname.slice(0, -"/editar".length);
+  }
+  if (section.href === "/admin/formularios" && parts[4] === "editar") label = "Editar Formulário";
+  if (section.href === "/admin/paginas-informativas") label = "Editar Página";
+  if (pathname.startsWith("/admin/lembretes/registros/")) {
+    label = "Detalhes do Lembrete";
+    backHref = "/admin/lembretes/registros";
+  }
+  return { label, icon: section.icon, backHref };
 }
 
-function getInitials(name: string): string {
-  const parts = (name || "PSI").trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] || ""}${parts[parts.length - 1][0] || ""}`.toUpperCase();
+const headerActionClass = "inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-[#E5E5E5] bg-white text-[var(--button-outline-fg,var(--primary))] transition-colors hover:border-[var(--primary)]/40 hover:bg-[var(--primary)]/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] dark:border-[#2C2C2C] dark:bg-[#1E1E1E] dark:text-[#D0D0D0] dark:hover:bg-[#262626]";
+const mobileHeaderActionClass = "max-lg:size-9 max-lg:rounded-xl";
+
+function AdminSectionHeading({ section: { label, icon: SectionIcon, backHref } }: {
+  section: AdminSection;
+}) {
+  return (
+    <nav aria-label="Localização no painel" className="flex min-w-0 items-center justify-center gap-1.5 font-heading text-[0.84375rem] font-semibold lg:justify-start lg:gap-2 lg:text-lg">
+      {backHref && (
+        <Link href={backHref} aria-label="Voltar à seção anterior" className="mr-1 flex size-8 shrink-0 items-center justify-center rounded-md text-[#666666] hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] dark:text-[#A6A6A6] dark:hover:bg-white/10">
+          <ArrowLeft className="size-4" aria-hidden="true" />
+        </Link>
+      )}
+      <span aria-current="page" className="flex min-w-0 items-center gap-1.5">
+        <SectionIcon className="size-4 shrink-0 text-[#666666] dark:text-[#A6A6A6]" aria-hidden="true" />
+        <span className="truncate">{label}</span>
+      </span>
+    </nav>
+  );
+}
+
+function ServicesSectionHeading({ section }: { section: AdminSection }) {
+  const searchParams = useSearchParams();
+  const activeTab = getServiceTab(searchParams.get("tab"));
+  return <AdminSectionHeading section={{
+    ...section,
+    label: SERVICE_TABS[activeTab],
+    backHref: activeTab === "services" ? undefined : ADMIN_SERVICES_PATH,
+  }} />;
+}
+
+interface AdminProfile {
+  name: string;
+  avatarUrl: string | null;
+}
+
+function AdminProfileIdentity({ profile }: { profile: AdminProfile }) {
+  const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
+  const avatarUrl = profile.avatarUrl;
+
+  return (
+    <>
+      <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--primary)]/12 text-[var(--primary-text,var(--primary))] ring-1 ring-[var(--primary)]/20 dark:text-[var(--primary-foreground)]">
+        {avatarUrl && failedAvatar !== avatarUrl ? (
+          <Image
+            src={avatarUrl}
+            alt=""
+            width={40}
+            height={40}
+            unoptimized
+            onError={() => setFailedAvatar(avatarUrl)}
+            className={cn("size-full object-cover object-top", avatarUrl === MARIANA_PORTRAIT && "origin-top scale-[2.15]")}
+          />
+        ) : <User aria-hidden="true" className="size-5" />}
+      </span>
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className="mb-0.5 text-xs text-[#666666] dark:text-[#A6A6A6]">Seja bem-vindo(a)</span>
+        <span title={profile.name} className="truncate font-heading text-sm font-semibold tracking-tight">{profile.name}</span>
+      </span>
+    </>
+  );
+}
+
+function ServiceSectionLinks({ current, onNavigate }: { current: boolean; onNavigate: () => void }) {
+  const searchParams = useSearchParams();
+  const activeTab = current ? getServiceTab(searchParams.get("tab")) : null;
+
+  return (
+    <ul className="ml-6 space-y-0.5 border-l border-[var(--primary)]/20 pl-2">
+      {(Object.keys(SERVICE_TABS) as ServiceTab[]).map((tab) => (
+        <li key={tab}>
+          <Link
+            href={serviceTabHref(tab)}
+            onClick={onNavigate}
+            aria-current={tab === activeTab ? "page" : undefined}
+            className={cn(
+              "admin-service-subnav-link flex items-center rounded-lg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]",
+              tab === activeTab
+                ? "bg-[var(--primary)]/12 font-semibold text-[var(--primary-text,var(--primary))] dark:text-[var(--primary-foreground)]"
+                : "text-[#525252] hover:bg-[#F4F4F5] dark:text-[#B8B8B8] dark:hover:bg-[#1E1E1E]"
+            )}
+          >
+            {SERVICE_TABS[tab]}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ServicesMenu({ current, onNavigate }: { current: boolean; onNavigate: () => void }) {
+  const router = useRouter();
+  const [expanded, setExpanded] = useState(current);
+  const reducedMotion = useReducedMotion();
+  const generalHref = serviceTabHref("general");
+
+  useEffect(() => {
+    setExpanded(current);
+  }, [current]);
+  const rowClassName = cn(
+    "flex items-center rounded-xl font-heading text-sm font-medium transition-colors",
+    current
+      ? "bg-[var(--primary)]/12 font-semibold text-[var(--primary-text,var(--primary))] dark:text-[var(--primary-foreground)]"
+      : "text-[#525252] hover:bg-[#F4F4F5] dark:text-[#B8B8B8] dark:hover:bg-[#1E1E1E]"
+  );
+  const chevronClassName = cn(
+    "size-4 shrink-0 opacity-65 transition-transform motion-reduce:transition-none",
+    expanded && "rotate-90"
+  );
+
+  return (
+    <div>
+      <div className={cn(rowClassName, "hidden lg:flex")}>
+        <Link
+          href={generalHref}
+          onNavigate={() => setExpanded(true)}
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-l-xl py-2 pl-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+        >
+          <Briefcase aria-hidden="true" className="size-4 shrink-0" />
+          {SERVICE_TABS.services}
+        </Link>
+        <button
+          type="button"
+          aria-label={expanded ? "Recolher opções de Serviços" : "Expandir Serviços e abrir Configurações Gerais"}
+          aria-expanded={expanded}
+          aria-controls="admin-service-sections"
+          onClick={() => {
+            setExpanded(!expanded);
+            if (!expanded) router.push(generalHref);
+          }}
+          className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-r-xl hover:bg-[var(--primary)]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
+        >
+          <ChevronRight aria-hidden="true" className={chevronClassName} />
+        </button>
+      </div>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls="admin-service-sections"
+        onClick={() => setExpanded((value) => !value)}
+        className={cn(
+          rowClassName,
+          "admin-services-menu-button w-full cursor-pointer gap-3 px-3.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] lg:hidden"
+        )}
+      >
+        <Briefcase aria-hidden="true" className="size-4 shrink-0" />
+        {SERVICE_TABS.services}
+        <ChevronRight aria-hidden="true" className={cn(chevronClassName, "ml-auto")} />
+      </button>
+      <div id="admin-service-sections" inert={!expanded} aria-hidden={!expanded}>
+        <AnimatePresence initial={false}>
+          {expanded && (
+            <motion.div
+              key="service-links"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.24, ease: "easeInOut" }}
+              className="overflow-hidden"
+            >
+              <div className="pb-1 pt-0.5">
+                <Suspense>
+                  <ServiceSectionLinks current={current} onNavigate={onNavigate} />
+                </Suspense>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
 }
 
 export default function AdminLayout({
@@ -199,8 +388,12 @@ export default function AdminLayout({
   const { sidebarOpen, setSidebarOpen, menuTriggerRef, menuCloseRef } = usePortalMobileMenu();
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
-  const [menuQuery, setMenuQuery] = useState("");
   const [commandActiveIdx, setCommandActiveIdx] = useState(0);
+  const commandInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (commandOpen) commandInputRef.current?.focus();
+  }, [commandOpen]);
 
   // Atalho global Ctrl+K / Cmd+K (Lei de Hick + Lei de Miller)
   useEffect(() => {
@@ -218,20 +411,15 @@ export default function AdminLayout({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const findCommands = (query: string) => {
-    const q = normalizeSearchText(query);
+  const filteredCommands = (() => {
+    const q = normalizeSearchText(commandQuery);
     if (!q) return quickCommandItems;
     return quickCommandItems.filter((item) =>
       normalizeSearchText(`${item.label} ${item.group} ${item.keywords}`).includes(q)
     );
-  };
-  const filteredCommands = findCommands(commandQuery);
-  const isSearchingMenu = menuQuery.trim().length > 0;
-  const menuResults = isSearchingMenu ? findCommands(menuQuery) : [];
+  })();
 
   const handleSelectCommand = (href: string) => {
-    setSidebarOpen(false);
-    setMenuQuery("");
     setCommandOpen(false);
     setCommandQuery("");
     if (href.includes("/admin/agenda?novo=true")) {
@@ -240,17 +428,17 @@ export default function AdminLayout({
     router.push(href);
   };
   const [adminMeta, setAdminMeta] = useState<{
-    name: string;
+    profile: AdminProfile;
+    timezone: string;
     todayCount: number;
     todayCompletionPct: number;
     monthRealCents: number;
-    timezone: string;
   }>({
-    name: "Profissional",
+    profile: { name: "Profissional", avatarUrl: null },
+    timezone: "America/Sao_Paulo",
     todayCount: 0,
     todayCompletionPct: 0,
     monthRealCents: 0,
-    timezone: "America/Sao_Paulo",
   });
 
   useEffect(() => {
@@ -260,11 +448,11 @@ export default function AdminLayout({
       .then((d) => {
         if (!active || !d || d.error) return;
         setAdminMeta({
-          name: d.adminDisplayName || "Profissional",
+          profile: d.adminProfile ?? { name: d.adminDisplayName || "Profissional", avatarUrl: null },
+          timezone: resolveSafeTz(d.timezone),
           todayCount: d.todayAppointments?.length ?? 0,
           todayCompletionPct: d.analytics?.todaySummary?.completionRatePct ?? 0,
           monthRealCents: d.revenueMonth?.realCents ?? 0,
-          timezone: d.timezone || "America/Sao_Paulo",
         });
       })
       .catch(() => {});
@@ -283,24 +471,24 @@ export default function AdminLayout({
     }
   };
 
-  let formattedTodayHeader = "";
-  try {
-    formattedTodayHeader = new Intl.DateTimeFormat("pt-BR", {
-      timeZone: adminMeta.timezone,
-      weekday: "short",
-      day: "2-digit",
-      month: "short",
-    }).format(new Date());
-  } catch {
-    formattedTodayHeader = "";
-  }
+  const openCommand = () => {
+    setCommandOpen(true);
+    setCommandQuery("");
+    setCommandActiveIdx(0);
+  };
 
   const ringRadius = 15;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset =
     ringCircumference - (Math.min(100, Math.max(0, adminMeta.todayCompletionPct)) / 100) * ringCircumference;
 
-  const breadcrumbLabel = getAdminBreadcrumbLabel(pathname);
+  const headerSection = getAdminSection(pathname);
+  const headerDate = new Intl.DateTimeFormat("pt-BR", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: adminMeta.timezone,
+  }).format(new Date());
   const activeNavHref =
     allNavItems
       .filter((item) =>
@@ -317,24 +505,15 @@ export default function AdminLayout({
         id="admin-portal-menu"
         className="portal-mobile-menu fixed top-0 bottom-0 left-0 z-50 w-64 border-r border-[#E5E5E5] dark:border-[#242424] bg-white dark:bg-[#141414] flex flex-col shadow-xs"
       >
-        {/* Brand Header */}
-        <div className="h-16 px-5 border-b border-[#E5E5E5] dark:border-[#242424] flex items-center justify-between">
-          <Link href="/admin" className="flex items-center gap-2.5 group">
-            <KagendaLogo size={36} />
-            <div className="flex flex-col">
-              <span className="font-heading text-sm font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5]">
-                Chamada Fisio
-              </span>
-              <span className="text-[10px] text-[#737373] dark:text-[#8C8C8C] font-medium">
-                Versão 1.0
-              </span>
-            </div>
+        <div className="h-[4.5rem] shrink-0 px-4 border-b border-[#E5E5E5] dark:border-[#242424] flex items-center justify-between gap-2">
+          <Link href="/admin" onClick={() => setSidebarOpen(false)} className="flex min-w-0 items-center gap-2.5 rounded-lg hover:opacity-80">
+            <AdminProfileIdentity profile={adminMeta.profile} />
           </Link>
           <button
             type="button"
             ref={menuCloseRef}
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-2 rounded-xl bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/25 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1E1E1E] dark:border-[#2C2C2C] dark:text-[#C0C0C0] dark:hover:bg-[#242424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center"
+            className={cn(headerActionClass, "lg:hidden")}
             aria-label="Fechar menu"
           >
             <X className="h-5 w-5" />
@@ -358,52 +537,27 @@ export default function AdminLayout({
               <ChevronRight className="h-3.5 w-3.5 opacity-60" />
             </div>
           </Link>
+          <div className="mt-2 flex items-center gap-2 lg:hidden">
+            <button
+              type="button"
+              onClick={() => {
+                setSidebarOpen(false);
+                openCommand();
+              }}
+              className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-[#E5E5E5] px-3 text-left text-sm text-[var(--button-outline-fg,var(--primary))] hover:bg-[var(--primary)]/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] dark:border-[#2C2C2C] dark:text-[#D0D0D0]"
+            >
+              <Search aria-hidden="true" className="size-4 shrink-0" />
+              <span className="truncate">Buscar no painel</span>
+            </button>
+            <ThemeToggle showLabel />
+          </div>
         </div>
-
-        <form
-          role="search"
-          aria-label="Busca do menu"
-          className="flex items-center gap-2 px-3.5 py-2 lg:hidden"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (menuResults[0]) handleSelectCommand(menuResults[0].href);
-          }}
-        >
-          <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-[var(--primary)]/25 bg-white px-2.5 text-[var(--primary-text)] focus-within:border-[var(--primary)] dark:border-[#393939] dark:bg-[#1B1B1B] dark:text-[#D0D0D0]">
-            <Search className="size-4 shrink-0" aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Pesquisar no menu"
-              placeholder="Pesquisar no menu"
-              value={menuQuery}
-              onChange={(event) => setMenuQuery(event.target.value)}
-              className="min-w-0 flex-1 bg-transparent text-sm focus-visible:outline-none"
-            />
-          </label>
-          <ThemeToggle showLabel />
-        </form>
-
-        {isSearchingMenu && (
-          <nav aria-label="Resultados da busca" className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2 lg:hidden">
-            {menuResults.length > 0 ? menuResults.map(({ href, label, icon: Icon }) => (
-              <button
-                key={href}
-                type="button"
-                onClick={() => handleSelectCommand(href)}
-                className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-[var(--primary-tint)] dark:hover:bg-[#242424]"
-              >
-                <Icon className="size-4 shrink-0" />
-                {label}
-              </button>
-            )) : <p role="status" className="px-2 text-sm text-[#737373] dark:text-[#A6A6A6]">Nenhum resultado.</p>}
-          </nav>
-        )}
 
         {/* Grouped Navigation */}
         <LayoutGroup id="admin-sidebar-nav">
           <motion.nav
             layoutScroll
-            className={cn("relative isolate flex-1 px-3 py-2 space-y-2.5 overflow-y-auto overflow-x-hidden", isSearchingMenu && "hidden lg:block")}
+            className="relative isolate flex-1 px-3 py-2 space-y-2.5 overflow-y-auto overflow-x-hidden [scrollbar-width:thin] [scrollbar-color:color-mix(in_srgb,var(--primary)_75%,transparent)_transparent] hover:[scrollbar-color:var(--primary)_transparent]"
           >
             {navGroups.map((group) => (
               <div key={group.groupLabel} className="space-y-0.5">
@@ -413,6 +567,16 @@ export default function AdminLayout({
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const isActive = item.href === activeNavHref;
+
+                  if (item.href === ADMIN_SERVICES_PATH) {
+                    return (
+                      <ServicesMenu
+                        key={item.href}
+                        current={isActive}
+                        onNavigate={() => setSidebarOpen(false)}
+                      />
+                    );
+                  }
 
                   return (
                     <Link
@@ -536,96 +700,57 @@ export default function AdminLayout({
 
       {/* Main Content Area */}
       <div inert={sidebarOpen} className="portal-mobile-content flex-1 flex flex-col lg:pl-64 min-w-0">
-        <header className="h-16 border-b border-[#E5E5E5] dark:border-[#242424] bg-white/95 dark:bg-[#141414]/95 backdrop-blur-md sticky top-0 z-30 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-            <Link href="/admin" className="flex min-w-0 items-center gap-2 lg:hidden">
-              <KagendaLogo size={34} />
-              <span className="truncate font-heading text-sm font-bold">Chamada Fisio</span>
-            </Link>
-            <div className="hidden lg:flex items-center gap-1.5 text-xs sm:text-sm text-[#737373] dark:text-[#8C8C8C] min-w-0 truncate">
-              <span className="hidden sm:inline shrink-0">Admin</span>
-              <ChevronRight className="hidden sm:block h-3.5 w-3.5 shrink-0 text-[#737373] dark:text-[#525252]" />
-              <span
-                key={breadcrumbLabel}
-                className="font-heading font-semibold text-[#171717] dark:text-[#F5F5F5] truncate animate-admin-crumb"
-              >
-                {breadcrumbLabel}
-              </span>
-            </div>
-          </div>
+        <header className="sticky top-0 z-30 grid h-[4.5rem] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-[#E5E5E5] bg-white/95 px-3 backdrop-blur-md dark:border-[#242424] dark:bg-[#141414]/95 sm:px-6 lg:flex lg:justify-between lg:gap-3 lg:px-8">
+          <button
+            type="button"
+            ref={menuTriggerRef}
+            aria-controls="admin-portal-menu"
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen(true)}
+            className={cn(headerActionClass, mobileHeaderActionClass, "lg:hidden")}
+            aria-label="Abrir menu"
+          >
+            <Menu className="size-5" />
+          </button>
 
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          {pathname === ADMIN_SERVICES_PATH ? (
+            <Suspense fallback={<AdminSectionHeading section={headerSection} />}>
+              <ServicesSectionHeading section={headerSection} />
+            </Suspense>
+          ) : <AdminSectionHeading section={headerSection} />}
+
+          <div className="ml-auto flex shrink-0 items-center gap-1 lg:gap-2">
             <button
               type="button"
-              onClick={() => {
-                setCommandOpen(true);
-                setCommandQuery("");
-                setCommandActiveIdx(0);
-              }}
+              onClick={openCommand}
               aria-label="Busca rápida (Ctrl+K)"
               title="Busca rápida (Ctrl+K)"
-              className="hidden lg:inline-flex items-center gap-2 h-9 px-2.5 sm:px-3 rounded-xl bg-[#F8F8F8] dark:bg-[#1B1B1B] border border-[#E5E5E5] dark:border-[#2C2C2C] text-xs text-[#525252] dark:text-[#A6A6A6] hover:border-[var(--primary)]/50 hover:text-[#171717] dark:hover:text-[#F5F5F5] transition-colors cursor-pointer"
+              className={cn(headerActionClass, mobileHeaderActionClass, "cursor-pointer text-xs lg:w-auto lg:gap-2 lg:px-3")}
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden md:inline">Ir para...</span>
-              <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-[#262626] border border-[#E5E5E5] dark:border-[#333333] text-[#737373] dark:text-[#A6A6A6]">
+              <span className="hidden lg:inline">Ir para...</span>
+              <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded bg-white dark:bg-[#262626] border border-[#E5E5E5] dark:border-[#333333] text-[#737373] dark:text-[#A6A6A6]">
                 Ctrl K
               </kbd>
             </button>
 
-            {formattedTodayHeader && (
-              <div className="hidden lg:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F8F8F8] dark:bg-[#1B1B1B] border border-[#E5E5E5] dark:border-[#2C2C2C] text-xs font-medium text-[#525252] dark:text-[#CCCCCC]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--primary)]" />
-                <span className="capitalize">{formattedTodayHeader}</span>
-              </div>
-            )}
-
-            <Link href="/" target="_blank" className="hidden lg:inline-flex" title="Abrir Site público em nova aba" aria-label="Abrir Site público em nova aba">
-              <Button variant="outline" size="sm" className="hidden sm:inline-flex text-xs gap-1.5 rounded-xl">
-                <Globe className="h-3.5 w-3.5 text-current" />
-                <span>Ver Site</span>
-              </Button>
-            </Link>
-            <div className="hidden lg:block"><ThemeToggle /></div>
-            <NotificationBell role="ADMIN" />
-            <button
-              type="button"
-              ref={menuTriggerRef}
-              aria-controls="admin-portal-menu"
-              aria-expanded={sidebarOpen}
-              onClick={() => {
-                setMenuQuery("");
-                setSidebarOpen(true);
-              }}
-              className="lg:hidden p-2 rounded-xl bg-white text-[var(--button-outline-fg,var(--button-bg,var(--primary)))] border border-[var(--primary)]/25 hover:bg-[var(--primary)]/[0.04] dark:bg-[#1E1E1E] dark:border-[#2C2C2C] dark:text-[#D0D0D0] dark:hover:bg-[#242424] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] transition-colors min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
-              aria-label="Abrir menu"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-
+            <span className="hidden h-10 items-center gap-1.5 rounded-full border border-[#E5E5E5] bg-white px-3 text-xs font-medium capitalize dark:border-[#2C2C2C] dark:bg-[#1E1E1E] lg:inline-flex">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--primary)]" />
+              {headerDate}
+            </span>
             <Link
-              href="/admin/configuracoes"
-              className="hidden lg:flex items-center gap-2.5 pl-2 ml-0.5 border-l border-[#E5E5E5] dark:border-[#2C2C2C] hover:opacity-85 transition-opacity"
-              title="Configurações do perfil"
+              href="/"
+              target="_blank"
+              title="Abrir Site público em nova aba"
+              className={cn(headerActionClass, "hidden w-auto gap-1.5 px-3 text-xs font-semibold sm:inline-flex")}
             >
-              <div
-                className="h-8 w-8 rounded-full text-white flex items-center justify-center font-heading font-bold text-xs shrink-0 shadow-2xs"
-                style={{
-                  background:
-                    "linear-gradient(135deg, var(--button-bg, #CA4C0A) 0%, var(--primary, #EA580C) 100%)",
-                }}
-              >
-                {getInitials(adminMeta.name)}
-              </div>
-              <div className="hidden xl:flex flex-col leading-tight text-left">
-                <span className="text-xs font-heading font-semibold text-[#171717] dark:text-[#F5F5F5] max-w-[130px] truncate">
-                  {adminMeta.name}
-                </span>
-                <span className="text-[10px] text-[#737373] dark:text-[#8C8C8C]">
-                  Titular Admin
-                </span>
-              </div>
+              <Globe aria-hidden="true" className="size-4" />
+              <span>Ver Site</span>
             </Link>
+            <div className="flex">
+              <ThemeToggle className={cn("size-10 rounded-full", mobileHeaderActionClass)} />
+            </div>
+            <NotificationBell role="ADMIN" mobileHeader />
           </div>
         </header>
 
@@ -658,7 +783,7 @@ export default function AdminLayout({
             <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[#E5E5E5] dark:border-[#262626]">
               <Search className="h-4 w-4 text-[#737373] dark:text-[#8C8C8C] shrink-0" />
               <input
-                autoFocus
+                ref={commandInputRef}
                 type="text"
                 value={commandQuery}
                 onChange={(e) => {

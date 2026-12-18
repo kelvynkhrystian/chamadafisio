@@ -28,7 +28,6 @@ test("1. Terminologia UI: 'MiniSite' substituído por 'Site' preservando rotas e
   // Novos rótulos obrigatórios
   assert.ok(adminLayout.includes('label: "Site"') && adminLayout.includes('href: "/admin/minisite"'));
   assert.ok(adminLayout.includes("Ver Site") && adminLayout.includes("Abrir Site público em nova aba"));
-  assert.ok(adminHome.includes("Visualizar Site"));
   assert.ok(adminSitePage.includes("Site & Presença Digital"));
   assert.ok(adminSitePage.includes("Visualizar Site"));
   assert.ok(adminSitePage.includes("Salvar") || adminSitePage.includes("Salvar Alterações"));

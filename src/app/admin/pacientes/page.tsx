@@ -3,7 +3,8 @@
 import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
+import { buildWhatsAppLink, formatPhoneDisplay } from "@/lib/phone-utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { Modal } from "@/components/ui/modal";
 import { StepProgress } from "@/components/ui/step-progress";
+import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
+import styles from "./patient-card.module.css";
 import {
   ArrowLeft,
   ArrowRight,
@@ -28,6 +31,8 @@ import {
   Calendar,
   DollarSign,
 } from "pulsoicon-react";
+
+const patientOutlineAction = "border border-[var(--primary)]/35 bg-white text-[var(--primary-text,var(--primary))] dark:border-[var(--primary)]/35 dark:bg-[#242424] dark:text-[#F5F5F5]";
 
 interface Patient {
   id: string;
@@ -284,85 +289,103 @@ export default function AdminPatientsPage() {
           ))}
         </div>
       ) : patients.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5">
-          {patients.map((patient) => (
-            <div key={patient.id} className="relative group">
-              <Link href={`/admin/pacientes/${patient.id}`}>
-                <Card className="hover:border-[var(--primary)] transition-all cursor-pointer h-full">
-                  <CardHeader className="flex flex-row items-start justify-between gap-2 pb-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <CardTitle className="text-base font-bold break-words">{patient.fullName}</CardTitle>
-                        {patient.isMinor && (
-                          <Badge variant="warning" className="text-[10px]">
-                            Menor de Idade
-                          </Badge>
-                        )}
-                        {!patient.isActive && (
-                          <Badge variant="destructive" className="text-[10px]">
-                            Arquivado / Inativo
-                          </Badge>
-                        )}
-                      </div>
-                      <CardDescription className="text-xs mt-1">
-                        Cadastrado em {formatDate(patient.createdAt)}
-                      </CardDescription>
-                    </div>
+        <div className="grid grid-cols-1 gap-3.5 sm:gap-5">
+          {patients.map((patient) => {
+            const whatsappUrl = patient.phone ? buildWhatsAppLink(patient.phone) : null;
 
-                    <div className="flex items-center gap-1 shrink-0">
-                      {/* Botão de Excluir / Arquivar */}
-                      <button
-                        type="button"
-                        onClick={(e) => handleOpenDeleteModal(e, patient)}
-                        title="Excluir ou arquivar cliente"
-                        aria-label="Excluir ou arquivar cliente"
-                        className="p-2 sm:p-1.5 rounded-lg text-[#737373] dark:text-[#A6A6A6] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-
-                      {/* Botão de Restaurar se inativo */}
-                      {!patient.isActive && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleRestorePatient(e, patient.id)}
-                          title="Restaurar paciente ativo"
-                          aria-label="Restaurar paciente ativo"
-                          className="p-2 sm:p-1.5 rounded-lg text-[#737373] dark:text-[#A6A6A6] hover:text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer"
-                        >
-                          <RotateCcw className="h-4 w-4" />
-                        </button>
+            return (
+              <Card key={patient.id} className={cn(styles.card, "relative isolate grid cursor-pointer transition-colors sm:grid-cols-[minmax(0,1fr)_auto]")}>
+                <CardHeader className="min-w-0 pb-3 sm:col-start-1 sm:row-start-1 sm:pr-0">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      <CardTitle className={cn(styles.copy, "text-base font-bold break-words")}>{patient.fullName}</CardTitle>
+                      {patient.isMinor && (
+                        <Badge variant="warning" className="text-[10px]">
+                          Menor de Idade
+                        </Badge>
                       )}
-
-                      <ChevronRight className="h-4 w-4 text-[#737373] dark:text-[#A6A6A6]" />
+                      {!patient.isActive && (
+                        <Badge variant="destructive" className="text-[10px]">
+                          Arquivado / Inativo
+                        </Badge>
+                      )}
                     </div>
-                  </CardHeader>
+                    <CardDescription className={cn(styles.copy, "text-xs mt-1")}>
+                      Cadastrado em {formatDate(patient.createdAt)}
+                    </CardDescription>
+                  </div>
+                </CardHeader>
 
-                  <CardContent className="space-y-2.5 pt-0 text-xs">
-                    <div className="flex items-center gap-2 text-[#525252] dark:text-[#A6A6A6]">
-                      <Phone className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
-                      <span>{patient.phone}</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-[#525252] dark:text-[#A6A6A6] min-w-0">
-                      <Mail className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
-                      <span className="break-all">{patient.email}</span>
-                    </div>
+                <CardContent className="space-y-2.5 pb-3 pt-0 text-xs sm:col-span-2 sm:row-start-2 sm:pb-6">
+                  <div className={cn(styles.copy, "flex items-center gap-2 text-[#525252] dark:text-[#A6A6A6]")}>
+                    <Phone className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+                    <span>{formatPhoneDisplay(patient.phone) || "Sem telefone"}</span>
+                  </div>
+                  <div className={cn(styles.copy, "flex items-center gap-2 text-[#525252] dark:text-[#A6A6A6] min-w-0")}>
+                    <Mail className="h-3.5 w-3.5 text-[var(--primary)] shrink-0" />
+                    <span className="break-all">{patient.email || "Sem e-mail"}</span>
+                  </div>
 
-                    {patient.isMinor && patient.guardians.length > 0 && (
-                      <div className="pt-2.5 border-t border-[#E5E5E5] dark:border-[#333333] text-[11px] text-amber-700 dark:text-amber-400">
-                        Responsável: <strong>{patient.guardians[0].fullName}</strong> ({patient.guardians[0].relationship})
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2.5 border-t border-[#E5E5E5] dark:border-[#333333] text-[11px] font-medium text-[#737373] dark:text-[#A6A6A6]">
-                      <span>{patient._count.appointments} consulta(s)</span>
-                      <span>{patient._count.clinicalRecords} nota(s) de prontuário</span>
+                  {patient.isMinor && patient.guardians.length > 0 && (
+                    <div className={cn(styles.copy, styles.divider, "pt-2.5 border-t border-[#E5E5E5] dark:border-[#333333] text-[11px] text-amber-700 dark:text-amber-400")}>
+                      Responsável: <strong>{patient.guardians[0].fullName}</strong> ({patient.guardians[0].relationship})
                     </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            </div>
-          ))}
+                  )}
+
+                  <div className={cn(styles.copy, styles.divider, "flex flex-wrap items-center gap-x-4 gap-y-1 pt-2.5 border-t border-[#E5E5E5] dark:border-[#333333] text-[11px] font-medium text-[#737373] dark:text-[#A6A6A6]")}>
+                    <span>{patient._count.appointments} consulta(s)</span>
+                    <span>{patient._count.clinicalRecords} nota(s) de prontuário</span>
+                  </div>
+                </CardContent>
+                <div className="flex min-w-0 flex-nowrap items-center gap-1.5 px-5 pb-5 sm:col-start-2 sm:row-start-1 sm:justify-self-end sm:self-start sm:gap-2 sm:px-6 sm:pb-0 sm:pt-6">
+                  <Link
+                    href={`/admin/pacientes/${patient.id}`}
+                    aria-label={`Ver detalhes de ${patient.fullName}`}
+                    className={cn(styles.action, patientOutlineAction, "inline-flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-xl px-2 text-xs sm:px-3 font-semibold after:absolute after:inset-0 after:z-10 after:rounded-2xl after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-[var(--primary)]")}
+                  >
+                    <span className="truncate">Ver detalhes</span>
+                    <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  </Link>
+                  {whatsappUrl && (
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Abrir WhatsApp de ${patient.fullName}`}
+                      className={cn(styles.action, "relative z-20 inline-flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-xl bg-[var(--button-bg,var(--primary))] px-2 text-xs sm:px-3 font-semibold text-white hover:brightness-110 focus-visible:ring-2 focus-visible:ring-[var(--primary)] focus-visible:ring-offset-2")}
+                    >
+                      <WhatsAppIcon variant="white" className="h-4 w-4 shrink-0" />
+                      <span className="truncate">WhatsApp</span>
+                    </a>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={(e) => handleOpenDeleteModal(e, patient)}
+                    title="Excluir ou arquivar paciente"
+                    aria-label={`Excluir ou arquivar ${patient.fullName}`}
+                    className={cn(styles.action, patientOutlineAction, "relative z-20")}
+                  >
+                    <Trash2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  </Button>
+
+                  {/* Botão de Restaurar se inativo */}
+                  {!patient.isActive && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleRestorePatient(e, patient.id)}
+                      title="Restaurar paciente ativo"
+                      aria-label="Restaurar paciente ativo"
+                      className={cn(styles.action, "relative z-20 shrink-0 p-2 rounded-lg text-[#737373] dark:text-[#A6A6A6] hover:text-[var(--primary)] hover:bg-[var(--primary)]/10 transition-colors cursor-pointer")}
+                    >
+                      <RotateCcw className="h-4 w-4 shrink-0" />
+                    </button>
+                  )}
+                </div>
+              </Card>
+            );
+          })}
         </div>
       ) : (
         <Card className="p-12 text-center text-[#737373] dark:text-[#A6A6A6]">

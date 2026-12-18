@@ -1,0 +1,19 @@
+.card:is(:hover, :active, :focus-within) {
+  --card-green: color-mix(in srgb, var(--primary) 88%, black);
+  background-color: var(--card-green);
+  border-color: var(--card-green);
+}
+
+.card:is(:hover, :active, :focus-within) :is(.copy, .copy svg) {
+  color: white;
+}
+
+.card:is(:hover, :active, :focus-within) .divider {
+  border-color: rgb(255 255 255 / 28%);
+}
+
+.card:is(:hover, :active, :focus-within) .action {
+  background-color: white;
+  border-color: white;
+  color: var(--card-green);
+}

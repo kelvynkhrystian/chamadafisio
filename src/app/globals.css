@@ -936,6 +936,18 @@ html[data-home-preload] .minisite-root:has(.psi-preloader:is([data-preloader-sta
     font-size: 1rem;
   }
 
+  .portal-mobile-menu .admin-services-menu-button {
+    min-height: 3.25rem;
+    padding-inline: 1rem;
+    font-size: 1rem;
+  }
+
+  .portal-mobile-menu nav .admin-service-subnav-link {
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    font-size: 0.875rem;
+  }
+
   .portal-mobile-menu nav a svg {
     width: 1.25rem;
     height: 1.25rem;

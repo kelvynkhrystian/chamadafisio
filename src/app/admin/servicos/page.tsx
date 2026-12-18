@@ -2,7 +2,9 @@
 
 import { HorizontalSubnav } from "@/components/ui/horizontal-subnav";
 import Image from "next/image";
-import React, { useEffect, useState, useRef } from "react";
+import { useSearchParams } from "next/navigation";
+import React, { Suspense, useEffect, useState, useRef } from "react";
+import { getServiceTab, SERVICE_TABS, type ServiceTab } from "@/lib/admin-service-tabs";
 import { animateTabContent } from "@/lib/animation/gsap";
 import { cn, formatBRL, formatModality, formatConfirmationPolicy, parseBrlToCents } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -72,38 +74,34 @@ function renderModalityIcon(modality: Service["modality"], className = "h-5 w-5"
   return <Layers className={className} />;
 }
 
-type ServiceTab = "services" | "packages" | "horarios" | "general";
-
 export default function AdminServicesPage() {
+  return (
+    <Suspense>
+      <AdminServicesContent />
+    </Suspense>
+  );
+}
+
+function AdminServicesContent() {
   const confirm = useConfirm();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState<ServiceTab>("services");
+  const searchParams = useSearchParams();
+  const activeTab = getServiceTab(searchParams.get("tab"));
   const tabContentRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const tabParam = params.get("tab");
-      if (tabParam === "packages" || tabParam === "pacotes") {
-        setActiveTab("packages");
-      } else if (tabParam === "horarios" || tabParam === "horario") {
-        setActiveTab("horarios");
-      } else if (tabParam === "general" || tabParam === "configuracoes") {
-        setActiveTab("general");
-      } else if (tabParam === "services" || tabParam === "servicos") {
-        setActiveTab("services");
-      }
-    }
-  }, []);
-
   const handleTabChange = (tab: ServiceTab) => {
-    setActiveTab(tab);
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tab", tab);
-      window.history.replaceState({}, "", url.toString());
-    }
+    if (tab === activeTab) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", tab);
+    window.history.replaceState(null, "", url);
   };
+
+  const tabClassName = (tab: ServiceTab) => cn(
+    "flex items-center gap-2 rounded-xl border px-3 py-2 whitespace-nowrap transition-colors cursor-pointer",
+    activeTab === tab
+      ? "border-transparent bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] font-semibold shadow-xs"
+      : "border-[var(--primary)]/20 bg-white text-[var(--button-outline-fg,var(--primary))] hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] dark:border-transparent dark:bg-[#1C1C1C] dark:text-[#D0D0D0] dark:hover:bg-[#242424] dark:hover:text-[#F5F5F5]"
+  );
 
   useEffect(() => {
     animateTabContent(tabContentRef.current);
@@ -477,20 +475,16 @@ export default function AdminServicesPage() {
       </div>
 
       {/* ================= NAVEGAÇÃO INTERNA EM ABAS (SEGMENTADA) ================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <HorizontalSubnav fitMobile aria-label="Seções de serviços" activeValue={activeTab}>
+      <div className="flex min-w-0 flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <HorizontalSubnav role="navigation" aria-label="Seções de serviços" activeValue={activeTab} className="sm:w-fit font-medium">
           <button
             type="button"
             onClick={() => handleTabChange("services")}
             aria-pressed={activeTab === "services"}
-            className={`flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === "services"
-                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
-                : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-white/60 dark:hover:bg-[#1F1F1F]"
-            }`}
+            className={tabClassName("services")}
           >
             <Briefcase className="h-4 w-4 shrink-0" />
-            <span>Serviços</span>
+            <span>{SERVICE_TABS.services}</span>
             <span
               className={`text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums ${
                 activeTab === "services"
@@ -506,42 +500,30 @@ export default function AdminServicesPage() {
             type="button"
             onClick={() => handleTabChange("packages")}
             aria-pressed={activeTab === "packages"}
-            className={`flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === "packages"
-                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
-                : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-white/60 dark:hover:bg-[#1F1F1F]"
-            }`}
+            className={tabClassName("packages")}
           >
             <Boxes className="h-4 w-4 shrink-0" />
-            <span>Pacotes</span>
+            <span>{SERVICE_TABS.packages}</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleTabChange("horarios")}
             aria-pressed={activeTab === "horarios"}
-            className={`flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === "horarios"
-                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
-                : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-white/60 dark:hover:bg-[#1F1F1F]"
-            }`}
+            className={tabClassName("horarios")}
           >
             <Calendar className="h-4 w-4 shrink-0" />
-            <span>Horários</span>
+            <span>{SERVICE_TABS.horarios}</span>
           </button>
 
           <button
             type="button"
             onClick={() => handleTabChange("general")}
             aria-pressed={activeTab === "general"}
-            className={`flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
-              activeTab === "general"
-                ? "bg-[var(--button-bg,var(--primary))] text-[var(--button-fg,#ffffff)] shadow-xs"
-                : "text-[#525252] dark:text-[#A6A6A6] hover:text-[#171717] dark:hover:text-[#F5F5F5] hover:bg-white/60 dark:hover:bg-[#1F1F1F]"
-            }`}
+            className={tabClassName("general")}
           >
             <Settings className="h-4 w-4 shrink-0" />
-            <span className="truncate">Configurações Gerais</span>
+            <span>{SERVICE_TABS.general}</span>
           </button>
         </HorizontalSubnav>
 

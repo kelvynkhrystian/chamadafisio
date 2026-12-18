@@ -11,11 +11,13 @@ test("1. Módulo de Serviços: Estrutura de subnavegação em abas (Serviços e 
 
   // Subnavegação em abas
   assert.ok(
-    content.includes('setActiveTab("services")') && content.includes('setActiveTab("general")'),
+    content.includes('handleTabChange("services")') && content.includes('handleTabChange("general")'),
     "Deve possuir alternância entre abas de Serviços e Configurações Gerais"
   );
-  assert.ok(content.includes("Serviços"), "Aba Serviços deve estar visível");
-  assert.ok(content.includes("Configurações Gerais"), "Aba Configurações Gerais deve estar visível");
+  assert.ok(content.includes("SERVICE_TABS.services"), "Aba Serviços deve usar o rótulo compartilhado");
+  assert.ok(content.includes("SERVICE_TABS.general"), "Aba Configurações Gerais deve usar o rótulo compartilhado");
+  assert.match(content, /<HorizontalSubnav role="navigation" aria-label="Seções de serviços"/);
+  assert.doesNotMatch(content, /<HorizontalSubnav[^>]*fitMobile/);
   assert.ok(content.includes("Briefcase") && content.includes("Settings"), "Abas devem conter ícones de navegação");
 });
 
